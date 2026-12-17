@@ -747,6 +747,30 @@ function renderResults() {
         <p class="small-label" style="margin-bottom:20px">${escapeHtml(activeQuiz.title)}</p>
         <div class="result-list">${resultsHtml}</div>
       </section>
+      <section class="panel interpretation-panel" aria-labelledby="dimension-guide-title">
+        <p class="eyebrow">Understanding your profile</p>
+        <h2 id="dimension-guide-title">Wisdom has three connected dimensions</h2>
+        <p class="interpretation-intro">The 3D-WS treats these dimensions as distinct but related parts of wisdom. Your scores are averages across the relevant statements from both questionnaire parts; higher scores indicate responses more aligned with that dimension in this scale.</p>
+        <div class="dimension-guides">
+          <article class="dimension-guide">
+            <span class="dimension-bullet" style="background:#7895a1"></span>
+            <h3>Cognitive</h3>
+            <p>Seeking deeper understanding of life and human nature, including recognizing complexity, uncertainty, and the limits of what we know.</p>
+          </article>
+          <article class="dimension-guide">
+            <span class="dimension-bullet" style="background:#d6ad5d"></span>
+            <h3>Reflective</h3>
+            <p>Looking at situations from more than one perspective and noticing how our assumptions or projections can shape what we see. Reflection can support growth in the other dimensions.</p>
+          </article>
+          <article class="dimension-guide">
+            <span class="dimension-bullet" style="background:#e68a6e"></span>
+            <h3>Affective</h3>
+            <p>Showing sympathy, compassion, and care toward other people, rather than indifference or hostility.</p>
+          </article>
+        </div>
+        <p class="interpretation-note">The three scores describe related aspects, not a single label or diagnosis. Use them as a prompt for self-reflection; they are based on your answers today and are not a clinical assessment.</p>
+        <p class="citation">Based on Ardelt, M. (2003). “Empirical assessment of a three-dimensional wisdom scale.” <em>Research on Aging, 25</em>(3), 275–324. <a href="https://doi.org/10.1177/0164027503025003004" target="_blank" rel="noopener noreferrer">doi:10.1177/0164027503025003004</a></p>
+      </section>
       <div class="results-actions">
         <button class="button button-primary" data-action="retake-quiz" type="button">Retake quiz</button>
         <button class="button" data-action="back-editor" type="button">Back to studio</button>

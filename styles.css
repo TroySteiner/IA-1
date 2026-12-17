@@ -295,6 +295,17 @@ h3 { font-size: 13px; letter-spacing: -0.02em; }
 .result-bar { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #5f9275, #2e6555); }
 .result-caption { display: flex; justify-content: space-between; margin-top: 6px; color: #929991; font-size: 9px; }
 .sum-caption { color: var(--muted); font-size: 10px; line-height: 1.5; }
+.interpretation-panel { margin-top: 14px; padding: 23px 26px; }
+.interpretation-panel h2 { margin: 0 0 9px; font-size: 16px; }
+.interpretation-intro { max-width: 720px; margin: 0; color: var(--muted); font-size: 11px; line-height: 1.7; }
+.dimension-guides { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 17px; }
+.dimension-guide { padding: 13px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+.dimension-guide .dimension-bullet { display: block; margin-bottom: 9px; }
+.dimension-guide h3 { margin: 0 0 6px; font-size: 12px; }
+.dimension-guide p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.65; }
+.interpretation-note { margin: 15px 0 0; color: #777f78; font-size: 10px; line-height: 1.65; }
+.citation { margin: 10px 0 0; color: #929991; font-size: 9px; line-height: 1.6; }
+.citation a { color: var(--green); }
 .results-actions { display: flex; justify-content: center; gap: 9px; margin-top: 20px; }
 .results-disclaimer { max-width: 560px; margin: 17px auto 0; color: #929991; font-size: 10px; line-height: 1.65; text-align: center; }
 .empty-state { padding: 24px; color: var(--muted); font-size: 11px; line-height: 1.6; text-align: center; }
@@ -331,6 +342,8 @@ h3 { font-size: 13px; letter-spacing: -0.02em; }
   .response-option span { min-height: 50px; }
   .response-label { font-size: 7px; }
   .results-panel { padding: 21px 18px; }
+  .interpretation-panel { padding: 19px 16px; }
+  .dimension-guides { grid-template-columns: 1fr; }
   .footer { gap: 12px; font-size: 8px; }
   .footer span:last-child { text-align: right; }
   .owned-quiz { align-items: flex-start; flex-direction: column; gap: 12px; }
