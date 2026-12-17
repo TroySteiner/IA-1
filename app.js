@@ -763,17 +763,12 @@ function renderResults() {
   const resultsHtml = scores.map((score) => {
     if (score.scoring === "sum") {
       return `<div class="result-item">
-        <div class="result-heading"><h2>${escapeHtml(score.title)}</h2><span class="result-value">${score.value} <span style="font-size:10px;font-weight:500;color:var(--muted)">/ ${score.max * score.count}</span></span></div>
-        <div class="result-track"><div class="result-bar" style="width:${Math.max(0, Math.min(100, (score.value / (score.max * score.count)) * 100))}%;background:${score.color}"></div></div>
-        <p class="sum-caption">Raw total across ${score.count} statements · scale ${score.min}–${score.max}</p>
+        <div class="result-heading"><h2>${escapeHtml(score.title)}</h2><span class="result-value">${escapeHtml(String(score.value))}<span class="result-scale"> / ${score.max * score.count}</span></span></div>
       </div>`;
     }
     const value = Number(score.value);
-    const percent = Math.max(0, Math.min(100, ((value - score.min) / (score.max - score.min)) * 100));
     return `<div class="result-item">
-      <div class="result-heading"><h2>${escapeHtml(score.title)}</h2><span class="result-value">${value.toFixed(2)}<span style="font-size:10px;font-weight:500"> / ${score.max}</span></span></div>
-      <div class="result-track"><div class="result-bar" style="width:${percent}%;background:${score.color}"></div></div>
-      <div class="result-caption"><span>Average across ${score.count} statements</span><span>Response scale ${score.min}–${score.max}</span></div>
+      <div class="result-heading"><h2>${escapeHtml(score.title)}</h2><span class="result-value">${value.toFixed(2)}<span class="result-scale"> / ${score.max}</span></span></div>
     </div>`;
   }).join("");
   document.getElementById("app").innerHTML = `
