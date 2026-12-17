@@ -1,19 +1,40 @@
 # Form & Field — Profile Quiz Studio
 
-A browser-only starter for creating flexible profile quizzes and showing participants their scores.
+A static quiz builder with optional Supabase storage for published quizzes and participant responses.
 
-## Run it
+## Run locally
 
 Open `index.html` in a modern browser, or serve this folder with any static file server. No build step or package installation is required.
 
+## Connect Supabase
+
+1. Create a Supabase project.
+2. In the Supabase SQL Editor, run the contents of `supabase-schema.sql`.
+3. Copy the project URL and publishable anon key from **Project Settings → API** into `supabase-config.js`:
+
+   ```js
+   window.SUPABASE_CONFIG = {
+     url: "https://YOUR-PROJECT.supabase.co",
+     anonKey: "YOUR-PUBLISHABLE-ANON-KEY"
+   };
+   ```
+
+4. Configure email authentication in Supabase. If email confirmation is enabled, confirm the owner account before signing in.
+5. Deploy the site over HTTPS. Open **Owner dashboard**, create/sign in to an owner account, then publish a quiz.
+
+The Supabase publishable anon key is intended for browser use. **Never put a `service_role` key in this app.** Row-level security in `supabase-schema.sql` lets participants read published quiz definitions and submit responses, while only the authenticated quiz owner can list quizzes or read responses.
+
 ## Features
 
-- Edit the quiz title and introduction, add dimensions, and write rating statements.
-- Configure each dimension's Likert range, endpoint labels, and scoring method independently.
-- Reverse-score statements that are phrased in the opposite direction.
-- Preview the participant flow and calculate a separate score for every dimension.
-- Save the quiz in browser storage, export/import its JSON, and copy a participant link that carries the quiz definition.
+- Edit quiz titles, descriptions, dimensions, rating statements, and per-dimension scales/scoring.
+- Reverse-score individual statements and preview profile scores.
+- Create an owner account, publish/update quizzes, and copy participant links.
+- Store participant answers and calculated scores in Supabase.
+- Review recent submissions and score summaries in the owner dashboard.
+- Keep a local draft and import/export quiz definitions as JSON.
 
-## Current storage boundary
+## Data and privacy
 
-This MVP stores quiz definitions and the most recent result in the current browser only. Participant links include the quiz configuration in the URL; answers are calculated on the participant's device and are not collected centrally. A database-backed service and shared response collection can be added behind the existing `loadQuiz` / `saveQuiz` boundary once a provider is selected.
+Participant links contain a quiz ID, not the quiz definition. Completed responses are stored centrally with answers, scores, and a submission timestamp; this version does not ask for participant names or email addresses. Response data is readable only by the quiz owner through the dashboard. The database policy accepts submissions from anyone with a published quiz link; consider rate limiting or adding a CAPTCHA before broad public use.
+
+The browser calculates scores before submitting them. For high-stakes or tamper-resistant scoring, validate answers and calculate scores in a trusted server-side function before storing them.

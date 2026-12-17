@@ -2,10 +2,16 @@
 
 const STORAGE_KEY = "form-and-field-quiz-v1";
 const RESULT_KEY = "form-and-field-latest-result-v1";
+const SESSION_KEY = "form-and-field-supabase-session-v1";
 const COLORS = ["#2e6555", "#e68a6e", "#d6ad5d", "#7895a1", "#87759d"];
+const SUPABASE = window.SUPABASE_CONFIG ?? {};
 
 function makeId() {
-  return globalThis.crypto?.randomUUID?.() ?? `id-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
+    const value = Math.floor(Math.random() * 16);
+    return (char === "x" ? value : (value & 0x3) | 0x8).toString(16);
+  });
 }
 
 function makeQuestion(prompt = "") {
@@ -110,9 +116,93 @@ function loadQuiz() {
 }
 
 let quiz = loadQuiz();
-let route = { page: "editor", quiz: null };
+let route = { page: "editor", quiz: null, quizId: null };
 let quizSession = null;
+let ownerSession = loadSession();
+let publishedQuizId = localStorage.getItem("form-and-field-published-quiz-id-v1");
 let toastTimer;
+
+function isSupabaseConfigured() {
+  return Boolean(SUPABASE.url && SUPABASE.anonKey);
+}
+
+function loadSession() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+    return saved?.access_token && saved?.refresh_token ? saved : null;
+  } catch (error) {
+    console.error("Could not read the saved sign-in session.", error);
+    return null;
+  }
+}
+
+function saveSession(value) {
+  ownerSession = value;
+  if (value) localStorage.setItem(SESSION_KEY, JSON.stringify(value));
+  else localStorage.removeItem(SESSION_KEY);
+}
+
+async function supabaseRequest(path, options = {}, canRefresh = true) {
+  if (!isSupabaseConfigured()) throw new Error("Connect Supabase first using the setup steps in README.md.");
+  const headers = {
+    apikey: SUPABASE.anonKey,
+    Authorization: `Bearer ${options.accessToken || ownerSession?.access_token || SUPABASE.anonKey}`,
+    ...(options.body ? { "Content-Type": "application/json" } : {}),
+    ...(options.prefer ? { Prefer: options.prefer } : {})
+  };
+  const response = await fetch(`${SUPABASE.url.replace(/\/$/, "")}${path}`, {
+    method: options.method || "GET",
+    headers,
+    body: options.body ? JSON.stringify(options.body) : undefined
+  });
+  if (response.status === 401 && canRefresh && ownerSession?.refresh_token) {
+    const refreshed = await fetch(`${SUPABASE.url.replace(/\/$/, "")}/auth/v1/token?grant_type=refresh_token`, {
+      method: "POST",
+      headers: { apikey: SUPABASE.anonKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: ownerSession.refresh_token })
+    });
+    if (refreshed.ok) {
+      saveSession(await refreshed.json());
+      return supabaseRequest(path, options, false);
+    }
+    saveSession(null);
+  }
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`Supabase request failed (${response.status}): ${detail || response.statusText}`);
+  }
+  if (response.status === 204) return null;
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
+}
+
+async function signIn(email, password, createAccount = false) {
+  const endpoint = createAccount ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password";
+  const response = await fetch(`${SUPABASE.url.replace(/\/$/, "")}${endpoint}`, {
+    method: "POST",
+    headers: { apikey: SUPABASE.anonKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password })
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.msg || result.message || result.error_description || result.error || "Authentication failed.");
+  if (!result.access_token) {
+    showToast("Check your email to confirm the new account, then sign in.");
+    renderAuth();
+    return;
+  }
+  saveSession(result);
+  publishedQuizId = localStorage.getItem(`form-and-field-published-quiz-${result.user.id}`);
+  renderDashboard();
+}
+
+async function signOut() {
+  try {
+    if (ownerSession) await supabaseRequest("/auth/v1/logout", { method: "POST" });
+  } finally {
+    saveSession(null);
+    renderAuth();
+  }
+}
 
 function encodeQuiz(value) {
   const bytes = new TextEncoder().encode(JSON.stringify(value));
@@ -133,10 +223,9 @@ function getSharedQuiz() {
   if (!match) return null;
   try {
     const value = decodeQuiz(match[1]);
-    return validQuiz(value) ? value : null;
+    return validQuiz(value) ? { quiz: value, id: null } : { quiz: null, id: match[1] };
   } catch (error) {
-    console.error("The quiz link could not be decoded.", error);
-    return null;
+    return { quiz: null, id: match[1] };
   }
 }
 
@@ -168,6 +257,141 @@ function showToast(message) {
 
 function sectionScoreLabel(section) {
   return section.scoring === "sum" ? "Raw total" : "Average · 0–100";
+}
+
+function renderAuth(message = "") {
+  route = { page: "auth", quiz: null, quizId: null };
+  document.getElementById("app").innerHTML = `
+    <div class="quiz-shell">
+      <div class="hero-row">
+        <div><p class="eyebrow">Owner access</p><h1>Your quiz dashboard.</h1><p class="intro">Sign in to publish quizzes and review their participant responses.</p></div>
+        <button class="button" data-action="back-editor">← Back to studio</button>
+      </div>
+      ${!isSupabaseConfigured() ? `<section class="panel setup-notice"><strong>Supabase needs configuration.</strong><p>Add your project URL and publishable anon key to <code>supabase-config.js</code>, then run <code>supabase-schema.sql</code> in your Supabase SQL Editor. See README.md for details.</p></section>` : ""}
+      <section class="panel auth-panel">
+        <p class="eyebrow">Dashboard sign-in</p>
+        <form id="auth-form">
+          <div class="field"><label for="owner-email">Email</label><input id="owner-email" class="text-input" name="email" type="email" autocomplete="email" required></div>
+          <div class="field"><label for="owner-password">Password</label><input id="owner-password" class="text-input" name="password" type="password" minlength="8" autocomplete="current-password" required></div>
+          <p class="auth-error" id="auth-error" aria-live="polite">${escapeHtml(message)}</p>
+          <div class="auth-actions">
+            <button class="button button-primary" name="auth-mode" value="signin" type="submit" ${!isSupabaseConfigured() ? "disabled" : ""}>Sign in</button>
+            <button class="button" name="auth-mode" value="signup" type="submit" ${!isSupabaseConfigured() ? "disabled" : ""}>Create owner account</button>
+          </div>
+        </form>
+        <p class="auth-hint">Only the signed-in quiz owner can view stored responses.</p>
+      </section>
+    </div>`;
+}
+
+async function renderDashboard(message = "") {
+  route = { page: "dashboard", quiz: null, quizId: null };
+  if (!ownerSession) {
+    renderAuth(message);
+    return;
+  }
+  document.getElementById("app").innerHTML = `
+    <div class="hero-row">
+      <div><p class="eyebrow">Owner workspace</p><h1>Your dashboard.</h1><p class="intro">Publish a quiz to collect participant profiles, then open a quiz to review its responses.</p></div>
+      <div class="hero-actions"><button class="button" data-action="sign-out">Sign out</button><button class="button" data-action="new-quiz">Create new quiz</button><button class="button button-primary" data-action="back-editor">Edit current quiz</button></div>
+    </div>
+    <section class="panel dashboard-panel"><p class="muted">Loading your quizzes…</p></section>`;
+  try {
+    const records = await supabaseRequest("/rest/v1/quizzes?select=id,title,description,definition,created_at,updated_at&owner_id=eq." +
+      encodeURIComponent(ownerSession.user.id) + "&order=updated_at.desc");
+    if (route.page !== "dashboard") return;
+    const items = (records || []).map((record) => `
+      <article class="owned-quiz">
+        <div><h2>${escapeHtml(record.title)}</h2><p>${Array.isArray(record.definition?.sections) ? record.definition.sections.length : 0} dimensions · Last updated ${new Date(record.updated_at).toLocaleDateString()}</p></div>
+        <div class="owned-quiz-actions">
+          <button class="button button-quiet" data-action="copy-owner-link" data-quiz-id="${escapeHtml(record.id)}">Copy participant link</button>
+          <button class="button button-quiet" data-action="edit-owned-quiz" data-quiz-id="${escapeHtml(record.id)}">Edit</button>
+          <button class="button button-outline" data-action="view-responses" data-quiz-id="${escapeHtml(record.id)}">View responses</button>
+        </div>
+      </article>`).join("");
+    const panel = document.querySelector(".dashboard-panel");
+    if (panel) panel.innerHTML = `${message ? `<p class="dashboard-message">${escapeHtml(message)}</p>` : ""}
+      ${items || `<div class="empty-state">No quizzes published yet. Open the editor and select <strong>Publish quiz</strong> to get started.</div>`}`;
+  } catch (error) {
+    console.error("Could not load the owner's quizzes.", error);
+    const panel = document.querySelector(".dashboard-panel");
+    if (panel) panel.innerHTML = `<p class="auth-error">${escapeHtml(error.message)}</p><button class="button" data-action="reload-dashboard">Try again</button>`;
+  }
+}
+
+async function publishQuiz() {
+  if (!ownerSession) {
+    renderAuth("Sign in or create an owner account to publish this quiz.");
+    return;
+  }
+  if (!validQuiz(quiz) || quiz.sections.some((section) => section.questions.some((question) => !question.prompt.trim()))) {
+    showToast("Add a statement to every question before publishing.");
+    return;
+  }
+  const key = `form-and-field-published-quiz-${ownerSession.user.id}`;
+  const currentId = localStorage.getItem(key);
+  const id = currentId || makeId();
+  await supabaseRequest(`/rest/v1/quizzes?on_conflict=id`, {
+    method: "POST",
+    prefer: "resolution=merge-duplicates,return=representation",
+    body: {
+      id,
+      owner_id: ownerSession.user.id,
+      title: quiz.title,
+      description: quiz.description,
+      definition: quiz,
+      is_published: true,
+      updated_at: new Date().toISOString()
+    }
+  });
+  localStorage.setItem(key, id);
+  publishedQuizId = id;
+  showToast("Quiz published. Copy the participant link from the dashboard.");
+  renderDashboard();
+}
+
+async function viewResponses(quizId) {
+  route = { page: "responses", quiz: null, quizId };
+  const app = document.getElementById("app");
+  app.innerHTML = `<div class="quiz-shell"><p class="muted">Loading responses…</p></div>`;
+  try {
+    const responses = await supabaseRequest(`/rest/v1/responses?select=id,created_at,answers,scores&quiz_id=eq.${encodeURIComponent(quizId)}&order=created_at.desc&limit=100`);
+    if (route.page !== "responses" || route.quizId !== quizId) return;
+    renderResponses(quizId, responses || []);
+  } catch (error) {
+    console.error("Could not load quiz responses.", error);
+    app.innerHTML = `<div class="quiz-shell"><p class="auth-error">${escapeHtml(error.message)}</p><button class="button" data-action="owner-dashboard">Back to dashboard</button></div>`;
+  }
+}
+
+function renderResponses(quizId, responses) {
+  const scoreNames = new Map();
+  responses.forEach((response) => (response.scores || []).forEach((score) => {
+    scoreNames.set(score.title, (scoreNames.get(score.title) || 0) + 1);
+  }));
+  const summaries = [...scoreNames.keys()].map((name) => {
+    const values = responses.flatMap((response) => (response.scores || []).filter((score) => score.title === name).map((score) => Number(score.value)));
+    const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+    return `<div class="summary-metric"><span>${escapeHtml(name)}</span><strong>${Math.round(average)}<small> avg.</small></strong></div>`;
+  }).join("");
+  const rows = responses.map((response, index) => {
+    const scores = (response.scores || []).map((score) => `<span class="score-chip">${escapeHtml(score.title)} <strong>${score.scoring === "sum" ? escapeHtml(score.value) : `${Math.round(Number(score.value))}/100`}</strong></span>`).join("");
+    return `<details class="response-entry">
+      <summary><span class="response-index">#${responses.length - index}</span><span>${new Date(response.created_at).toLocaleString()}</span><span class="response-score-list">${scores}</span></summary>
+      <div class="response-detail"><h3>Recorded dimension scores</h3><div class="response-score-list">${scores || "No scores recorded."}</div><h3>Answers</h3><pre>${escapeHtml(JSON.stringify(response.answers, null, 2))}</pre></div>
+    </details>`;
+  }).join("");
+  route = { page: "responses", quiz: null, quizId };
+  document.getElementById("app").innerHTML = `
+    <div class="hero-row">
+      <div><p class="eyebrow">Owner workspace / Responses</p><h1>Participant profiles.</h1><p class="intro">Recent submissions for this quiz. The dashboard currently displays the latest 100 responses.</p></div>
+      <button class="button" data-action="owner-dashboard">← All quizzes</button>
+    </div>
+    ${responses.length ? `<section class="panel dashboard-panel">
+      <div class="summary-metrics"><div class="summary-metric"><span>Responses shown</span><strong>${responses.length}${responses.length === 100 ? "+" : ""}</strong></div>${summaries}</div>
+      <div class="response-entries">${rows}</div>
+    </section>` : `<section class="panel dashboard-panel"><div class="empty-state">No responses yet. Share your participant link to collect the first profile.</div></section>`}
+    <p class="results-disclaimer">Scores are calculated on the participant's device and stored with their answers. Averages summarize the responses shown.</p>`;
 }
 
 function renderEditor() {
@@ -267,9 +491,10 @@ function renderEditor() {
           <div class="scoring-tip">Each dimension can use its own response range and scoring method. Reverse-score items for statements phrased in the opposite direction.</div>
         </section>
         <section class="panel side-card side-cta">
-          <button class="button button-primary" data-action="share-quiz" type="button">Copy participant link <span aria-hidden="true">↗</span></button>
+          <button class="button button-primary" data-action="publish-quiz" type="button">Publish / update quiz <span aria-hidden="true">↗</span></button>
+          <button class="button button-quiet" data-action="owner-dashboard" type="button">Open owner dashboard</button>
           <button class="button button-outline" data-action="take-preview" type="button">Take it yourself</button>
-          <div class="privacy-note"><span class="privacy-icon" aria-hidden="true">◈</span><span>This browser-only version stores the quiz on your device. Links include the quiz itself; answers aren't sent to a server.</span></div>
+          <div class="privacy-note"><span class="privacy-icon" aria-hidden="true">◈</span><span>Publish to store quiz responses centrally. Participant links include only a quiz ID; answers are visible only to the quiz owner.</span></div>
         </section>
         <section class="panel side-card">
           <p class="small-label">Quiz contents</p>
@@ -280,13 +505,13 @@ function renderEditor() {
     </div>`;
 }
 
-function beginQuiz(value, isShared = false) {
+function beginQuiz(value, isShared = false, quizId = null) {
   if (!validQuiz(value) || value.sections.some((section) => section.questions.some((question) => !question.prompt.trim()))) {
     showToast("Add a statement to every question before taking or sharing this quiz.");
     return;
   }
-  route = { page: "intro", quiz: value };
-  quizSession = { answers: {}, sectionIndex: 0, isShared };
+  route = { page: "intro", quiz: value, quizId };
+  quizSession = { answers: {}, sectionIndex: 0, isShared, submitted: false };
   renderIntro();
 }
 
@@ -307,7 +532,7 @@ function renderIntro() {
         </div>
         <button class="button button-primary" data-action="start-quiz" type="button">Begin the quiz <span aria-hidden="true">→</span></button>
       </section>
-      <p class="quiz-footer-note">Your responses stay in this browser and are not sent to a server.</p>
+      <p class="quiz-footer-note">${route.quizId ? "Your answers and profile scores will be saved for the quiz owner." : "Preview mode: your responses stay in this browser and are not sent to a server."}</p>
     </div>`;
 }
 
@@ -357,7 +582,7 @@ function renderQuestion() {
         <p class="unanswered" id="unanswered-message" aria-live="polite"></p>
         <button class="button button-primary" data-action="next-question" type="button">${questionNumber === totalQuestions - 1 ? "See my profile" : "Next statement"} <span aria-hidden="true">→</span></button>
       </div>
-      <p class="quiz-footer-note">Your responses stay in this browser and are not sent to a server.</p>
+      <p class="quiz-footer-note">${route.quizId ? "Your answers and profile scores will be saved for the quiz owner." : "Preview mode: your responses stay in this browser and are not sent to a server."}</p>
     </div>`;
 }
 
@@ -392,6 +617,10 @@ function renderResults() {
   } catch (error) {
     console.error("Could not save the latest profile locally.", error);
   }
+  if (route.quizId && quizSession && !quizSession.submitted) {
+    quizSession.submitted = true;
+    submitResponse(route.quizId, quizSession.answers, scores);
+  }
   const resultsHtml = scores.map((score) => {
     if (score.scoring === "sum") {
       return `<div class="result-item">
@@ -422,8 +651,27 @@ function renderResults() {
         <button class="button button-primary" data-action="retake-quiz" type="button">Retake quiz</button>
         <button class="button" data-action="back-editor" type="button">Back to studio</button>
       </div>
+      ${route.quizId ? `<p class="quiz-footer-note" id="response-save-status" role="status">Saving your response…</p>` : ""}
       <p class="results-disclaimer">This profile is based only on your answers in this session. Scores are calculated separately for each dimension using the scoring methods selected by the quiz creator.</p>
     </div>`;
+}
+
+async function submitResponse(quizId, answers, scores) {
+  try {
+    await supabaseRequest("/rest/v1/responses", {
+      method: "POST",
+      prefer: "return=minimal",
+      body: { quiz_id: quizId, answers, scores }
+    });
+    const status = document.getElementById("response-save-status");
+    if (status) status.textContent = "Your response was securely saved for the quiz owner.";
+  } catch (error) {
+    console.error("Could not save the participant response.", error);
+    const status = document.getElementById("response-save-status");
+    if (status) {
+      status.innerHTML = `${escapeHtml(error.message)} <button class="button button-quiet" data-action="retry-response">Retry</button>`;
+    }
+  }
 }
 
 function setField(target, value) {
@@ -458,8 +706,12 @@ function exportQuiz() {
   showToast("Quiz exported as a JSON file.");
 }
 
-async function shareQuiz() {
-  const url = `${location.href.split("#")[0]}#take=${encodeQuiz(quiz)}`;
+async function shareQuiz(quizId = publishedQuizId) {
+  if (!quizId) {
+    showToast("Publish the quiz first to create a central participant link.");
+    return;
+  }
+  const url = `${location.href.split("#")[0]}#take=${encodeURIComponent(quizId)}`;
   try {
     await navigator.clipboard.writeText(url);
     showToast("Participant link copied. It includes your quiz setup.");
@@ -467,6 +719,25 @@ async function shareQuiz() {
     console.error("Could not copy the participant link.", error);
     window.prompt("Copy this participant link:", url);
   }
+}
+
+async function openPublishedQuiz(quizId) {
+  const records = await supabaseRequest(`/rest/v1/quizzes?select=id,definition&id=eq.${encodeURIComponent(quizId)}&is_published=eq.true`);
+  const record = records?.[0];
+  if (!record || !validQuiz(record.definition)) throw new Error("This quiz link is invalid or the quiz is no longer published.");
+  history.replaceState(null, "", `${location.href.split("#")[0]}#take=${encodeURIComponent(quizId)}`);
+  beginQuiz(record.definition, true, quizId);
+}
+
+async function editOwnedQuiz(quizId) {
+  const records = await supabaseRequest(`/rest/v1/quizzes?select=id,definition&id=eq.${encodeURIComponent(quizId)}`);
+  const record = records?.[0];
+  if (!record || !validQuiz(record.definition)) throw new Error("Could not load this quiz definition.");
+  quiz = record.definition;
+  publishedQuizId = record.id;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(quiz));
+  localStorage.setItem(`form-and-field-published-quiz-${ownerSession.user.id}`, record.id);
+  renderEditor();
 }
 
 function importQuiz(file) {
@@ -530,6 +801,7 @@ document.addEventListener("click", async (event) => {
   const questionRow = button.closest("[data-question-id]");
   const question = questionRow && section && section.questions.find((item) => item.id === questionRow.dataset.questionId);
 
+  try {
   if (action === "add-section") {
     quiz.sections.push(makeSection(`Dimension ${quiz.sections.length + 1}`));
     saveQuiz();
@@ -554,6 +826,32 @@ document.addEventListener("click", async (event) => {
     beginQuiz(quiz);
   } else if (action === "share-quiz") {
     await shareQuiz();
+  } else if (action === "publish-quiz") {
+    await publishQuiz();
+  } else if (action === "owner-dashboard") {
+    renderDashboard();
+  } else if (action === "new-quiz") {
+    quiz = { title: "Untitled profile quiz", description: "", sections: [makeSection("Dimension 1")] };
+    quiz.sections[0].questions[0].prompt = "";
+    publishedQuizId = null;
+    localStorage.removeItem(`form-and-field-published-quiz-${ownerSession?.user.id}`);
+    saveQuiz();
+    renderEditor();
+  } else if (action === "reload-dashboard") {
+    renderDashboard();
+  } else if (action === "sign-out") {
+    await signOut();
+  } else if (action === "view-responses") {
+    await viewResponses(button.dataset.quizId);
+  } else if (action === "edit-owned-quiz") {
+    await editOwnedQuiz(button.dataset.quizId);
+  } else if (action === "copy-owner-link") {
+    await shareQuiz(button.dataset.quizId);
+  } else if (action === "retry-response") {
+    if (route.quizId && quizSession) {
+      quizSession.submitted = false;
+      renderResults();
+    }
   } else if (action === "start-quiz") {
     route.page = "question";
     quizSession.sectionIndex = 0;
@@ -587,8 +885,30 @@ document.addEventListener("click", async (event) => {
   } else if (action === "retake-quiz") {
     beginQuiz(route.quiz, quizSession?.isShared);
   }
+  } catch (error) {
+    console.error(`Action "${action}" failed.`, error);
+    showToast(error.message || "That action could not be completed.");
+  }
 });
 
+document.addEventListener("submit", async (event) => {
+  if (event.target.id !== "auth-form") return;
+  event.preventDefault();
+  const form = event.target;
+  const values = new FormData(form);
+  const submitter = event.submitter;
+  const createAccount = submitter?.value === "signup";
+  const errorOutput = document.getElementById("auth-error");
+  if (errorOutput) errorOutput.textContent = "";
+  try {
+    await signIn(String(values.get("email")), String(values.get("password")), createAccount);
+  } catch (error) {
+    console.error("Owner authentication failed.", error);
+    if (errorOutput) errorOutput.textContent = error.message;
+  }
+});
+
+document.getElementById("dashboard-button").addEventListener("click", () => renderDashboard());
 document.getElementById("export-button").addEventListener("click", exportQuiz);
 document.getElementById("import-file").addEventListener("change", (event) => {
   const file = event.target.files?.[0];
@@ -596,10 +916,17 @@ document.getElementById("import-file").addEventListener("change", (event) => {
   event.target.value = "";
 });
 
-function initialize() {
-  const sharedQuiz = getSharedQuiz();
-  if (sharedQuiz) beginQuiz(sharedQuiz, true);
-  else renderEditor();
+async function initialize() {
+  const sharedLink = getSharedQuiz();
+  if (sharedLink?.quiz) beginQuiz(sharedLink.quiz, true);
+  else if (sharedLink?.id) {
+    try {
+      await openPublishedQuiz(sharedLink.id);
+    } catch (error) {
+      console.error("Could not open participant quiz.", error);
+      document.getElementById("app").innerHTML = `<div class="quiz-shell"><section class="panel setup-notice"><strong>Quiz unavailable</strong><p>${escapeHtml(error.message)}</p></section></div>`;
+    }
+  } else renderEditor();
   saveQuiz();
 }
 

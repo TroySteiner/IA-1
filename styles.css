@@ -201,6 +201,38 @@ h3 { font-size: 13px; letter-spacing: -0.02em; }
 .side-cta .button { width: 100%; }
 .privacy-note { display: flex; align-items: flex-start; gap: 8px; color: var(--muted); font-size: 10px; line-height: 1.55; }
 .privacy-icon { color: var(--green); font-size: 13px; }
+.setup-notice { max-width: 700px; margin: 0 auto 15px; padding: 18px 20px; color: var(--green-dark); font-size: 12px; line-height: 1.65; }
+.setup-notice p { margin: 5px 0 0; color: var(--muted); }
+.setup-notice code { padding: 2px 4px; border-radius: 3px; background: #f0efe9; font-size: 10px; }
+.auth-panel { width: min(440px, 100%); margin: 0 auto; padding: 24px; }
+.auth-panel .field + .field { margin-top: 15px; }
+.auth-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
+.auth-error { min-height: 16px; margin: 8px 0 0; color: #a55343; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.auth-hint { margin: 16px 0 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+.dashboard-panel { overflow: hidden; padding: 7px 21px; }
+.dashboard-message { margin: 10px 0; color: var(--green); font-size: 11px; }
+.owned-quiz { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.owned-quiz:last-child { border-bottom: 0; }
+.owned-quiz h2 { margin: 0 0 5px; font-size: 15px; }
+.owned-quiz p { margin: 0; color: var(--muted); font-size: 10px; }
+.owned-quiz-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.summary-metrics { display: flex; flex-wrap: wrap; gap: 10px; padding: 17px 0; border-bottom: 1px solid var(--line); }
+.summary-metric { min-width: 116px; padding: 12px 14px; border-radius: 8px; background: #f8f7f2; }
+.summary-metric span { display: block; margin-bottom: 5px; color: var(--muted); font-size: 10px; }
+.summary-metric strong { color: var(--green-dark); font-size: 18px; }
+.summary-metric small { color: var(--muted); font-size: 9px; font-weight: 500; }
+.response-entries { padding: 5px 0; }
+.response-entry { border-bottom: 1px solid var(--line); }
+.response-entry:last-child { border-bottom: 0; }
+.response-entry summary { display: flex; align-items: center; gap: 11px; padding: 13px 3px; color: var(--muted); cursor: pointer; font-size: 10px; list-style: none; }
+.response-entry summary::-webkit-details-marker { display: none; }
+.response-index { color: var(--green); font-weight: 700; }
+.response-score-list { display: flex; flex-wrap: wrap; gap: 5px; }
+.response-entry summary .response-score-list { margin-left: auto; justify-content: flex-end; }
+.score-chip { display: inline-flex; gap: 5px; align-items: center; padding: 4px 7px; border-radius: 5px; background: var(--mint); color: var(--green-dark); font-size: 9px; }
+.response-detail { padding: 0 4px 14px 32px; }
+.response-detail h3 { margin: 12px 0 7px; color: #68716a; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.response-detail pre { max-height: 230px; overflow: auto; padding: 12px; border-radius: 7px; background: #f8f7f2; color: #59635c; font-size: 10px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .quiz-shell { max-width: 740px; margin: 0 auto; }
 .quiz-topline { display: flex; justify-content: space-between; align-items: center; margin-bottom: 21px; }
@@ -279,6 +311,7 @@ h3 { font-size: 13px; letter-spacing: -0.02em; }
   .topbar-right { gap: 5px; }
   .topbar-right .local-status { display: none; }
   .topbar-right .button { min-height: 31px; padding: 0 8px; font-size: 10px; }
+  .topbar-right .import-button, .topbar-right #export-button { display: none; }
   .main-content { min-height: calc(100vh - 125px); padding: 34px 0 48px; }
   .editor-layout { grid-template-columns: 1fr; }
   .side-column { grid-template-columns: 1fr 1fr; }
@@ -295,6 +328,10 @@ h3 { font-size: 13px; letter-spacing: -0.02em; }
   .results-panel { padding: 21px 18px; }
   .footer { gap: 12px; font-size: 8px; }
   .footer span:last-child { text-align: right; }
+  .owned-quiz { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .owned-quiz-actions { justify-content: flex-start; }
+  .response-entry summary { align-items: flex-start; flex-wrap: wrap; }
+  .response-entry summary .response-score-list { width: 100%; margin-left: 0; justify-content: flex-start; }
 }
 @media (max-width: 390px) {
   .side-column { grid-template-columns: 1fr; }
