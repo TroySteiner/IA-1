@@ -31,10 +31,11 @@ The Supabase publishable anon key is intended for browser use. **Never put a `se
 - Create an owner account, publish/update quizzes, and copy participant links.
 - Store participant answers and calculated scores in Supabase.
 - Review recent submissions and score summaries in the owner dashboard.
+- Create a participant account and revisit saved quiz results across sessions and devices.
 - Keep a local draft and import/export quiz definitions as JSON.
 
 ## Data and privacy
 
-Participant links contain a quiz ID, not the quiz definition. Completed responses are stored centrally with answers, scores, and a submission timestamp; this version does not ask for participant names or email addresses. Response data is readable only by the quiz owner through the dashboard. The database policy accepts submissions from anyone with a published quiz link; consider rate limiting or adding a CAPTCHA before broad public use.
+Participant links contain a quiz ID, not the quiz definition. Completed responses are stored centrally with answers, scores, and a submission timestamp. When a participant is signed in, `participant_id` associates the response with their account. Authenticated participants can read only their own saved responses; quiz owners can read responses submitted to quizzes they own. The database policy accepts submissions from anyone with a published quiz link; consider rate limiting or adding a CAPTCHA before broad public use.
 
 The browser calculates scores before submitting them. For high-stakes or tamper-resistant scoring, validate answers and calculate scores in a trusted server-side function before storing them.

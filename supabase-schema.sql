@@ -14,10 +14,14 @@ create table if not exists public.quizzes (
 create table if not exists public.responses (
   id uuid primary key default gen_random_uuid(),
   quiz_id uuid not null references public.quizzes (id) on delete cascade,
+  participant_id uuid references auth.users (id) on delete set null,
   answers jsonb not null,
   scores jsonb not null,
   created_at timestamptz not null default now()
 );
+
+alter table public.responses
+  add column if not exists participant_id uuid references auth.users (id) on delete set null;
 
 create index if not exists responses_quiz_created_idx
   on public.responses (quiz_id, created_at desc);
@@ -45,6 +49,8 @@ drop policy if exists "Participants submit responses to published quizzes" on pu
 create policy "Participants submit responses to published quizzes"
   on public.responses for insert to anon, authenticated
   with check (
+    (participant_id is null or participant_id = (select auth.uid()))
+    and
     exists (
       select 1
       from public.quizzes
@@ -64,3 +70,8 @@ create policy "Quiz owners read their responses"
         and quizzes.owner_id = (select auth.uid())
     )
   );
+
+drop policy if exists "Participants read their own responses" on public.responses;
+create policy "Participants read their own responses"
+  on public.responses for select to authenticated
+  using (participant_id = (select auth.uid()));

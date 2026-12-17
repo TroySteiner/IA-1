@@ -121,6 +121,7 @@ let quizSession = null;
 let ownerSession = loadSession();
 let publishedQuizId = localStorage.getItem("form-and-field-published-quiz-id-v1");
 let toastTimer;
+let authRole = "owner";
 
 function isSupabaseConfigured() {
   return Boolean(SUPABASE.url && SUPABASE.anonKey);
@@ -176,7 +177,7 @@ async function supabaseRequest(path, options = {}, canRefresh = true) {
   return text ? JSON.parse(text) : null;
 }
 
-async function signIn(email, password, createAccount = false) {
+async function signIn(email, password, createAccount = false, role = "owner") {
   const endpoint = createAccount ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password";
   const response = await fetch(`${SUPABASE.url.replace(/\/$/, "")}${endpoint}`, {
     method: "POST",
@@ -187,12 +188,13 @@ async function signIn(email, password, createAccount = false) {
   if (!response.ok) throw new Error(result.msg || result.message || result.error_description || result.error || "Authentication failed.");
   if (!result.access_token) {
     showToast("Check your email to confirm the new account, then sign in.");
-    renderAuth();
+    renderAuth("", role);
     return;
   }
   saveSession(result);
   publishedQuizId = localStorage.getItem(`form-and-field-published-quiz-${result.user.id}`);
-  renderDashboard();
+  if (role === "participant") renderParticipantDashboard();
+  else renderDashboard();
 }
 
 async function signOut() {
@@ -200,7 +202,7 @@ async function signOut() {
     if (ownerSession) await supabaseRequest("/auth/v1/logout", { method: "POST" });
   } finally {
     saveSession(null);
-    renderAuth();
+    renderAuth("", authRole);
   }
 }
 
@@ -259,29 +261,73 @@ function sectionScoreLabel(section) {
   return section.scoring === "sum" ? "Raw total" : "Average · 0–100";
 }
 
-function renderAuth(message = "") {
+function renderAuth(message = "", role = "owner") {
+  authRole = role;
   route = { page: "auth", quiz: null, quizId: null };
+  const ownerCopy = role === "owner"
+    ? ["Owner access", "Your quiz dashboard.", "Sign in to publish quizzes and review their participant responses."]
+    : ["Participant account", "Your saved profile results.", "Sign in to save quiz results and revisit them across devices."];
   document.getElementById("app").innerHTML = `
     <div class="quiz-shell">
       <div class="hero-row">
-        <div><p class="eyebrow">Owner access</p><h1>Your quiz dashboard.</h1><p class="intro">Sign in to publish quizzes and review their participant responses.</p></div>
+        <div><p class="eyebrow">${ownerCopy[0]}</p><h1>${ownerCopy[1]}</h1><p class="intro">${ownerCopy[2]}</p></div>
         <button class="button" data-action="back-editor">← Back to studio</button>
       </div>
       ${!isSupabaseConfigured() ? `<section class="panel setup-notice"><strong>Supabase needs configuration.</strong><p>Add your project URL and publishable anon key to <code>supabase-config.js</code>, then run <code>supabase-schema.sql</code> in your Supabase SQL Editor. See README.md for details.</p></section>` : ""}
       <section class="panel auth-panel">
-        <p class="eyebrow">Dashboard sign-in</p>
+        <p class="eyebrow">${role === "participant" ? "Participant sign-in" : "Dashboard sign-in"}</p>
         <form id="auth-form">
           <div class="field"><label for="owner-email">Email</label><input id="owner-email" class="text-input" name="email" type="email" autocomplete="email" required></div>
           <div class="field"><label for="owner-password">Password</label><input id="owner-password" class="text-input" name="password" type="password" minlength="8" autocomplete="current-password" required></div>
           <p class="auth-error" id="auth-error" aria-live="polite">${escapeHtml(message)}</p>
           <div class="auth-actions">
             <button class="button button-primary" name="auth-mode" value="signin" type="submit" ${!isSupabaseConfigured() ? "disabled" : ""}>Sign in</button>
-            <button class="button" name="auth-mode" value="signup" type="submit" ${!isSupabaseConfigured() ? "disabled" : ""}>Create owner account</button>
+            <button class="button" name="auth-mode" value="signup" type="submit" ${!isSupabaseConfigured() ? "disabled" : ""}>Create ${role === "participant" ? "participant" : "owner"} account</button>
           </div>
         </form>
-        <p class="auth-hint">Only the signed-in quiz owner can view stored responses.</p>
+        <p class="auth-hint">${role === "participant" ? "Participants can view only their own saved quiz results." : "Only the signed-in quiz owner can view stored owner responses."}</p>
       </section>
     </div>`;
+}
+
+async function renderParticipantDashboard(message = "") {
+    if (!ownerSession) {
+      renderAuth(message, "participant");
+      return;
+    }
+    authRole = "participant";
+    route = { page: "participant-results", quiz: null, quizId: null };
+    document.getElementById("app").innerHTML = `
+      <div class="hero-row">
+        <div><p class="eyebrow">Participant workspace</p><h1>Your saved results.</h1><p class="intro">Profile results are stored under your account when you complete a published quiz while signed in.</p></div>
+        <div class="hero-actions"><button class="button" data-action="sign-out">Sign out</button><button class="button button-primary" data-action="back-editor">Take another quiz</button></div>
+      </div>
+      <section class="panel dashboard-panel"><p class="muted">Loading your results…</p></section>`;
+    try {
+      const responses = await supabaseRequest(
+        `/rest/v1/responses?select=id,quiz_id,created_at,scores,quizzes(title)&participant_id=eq.${encodeURIComponent(ownerSession.user.id)}&order=created_at.desc&limit=100`
+      );
+      if (route.page !== "participant-results") return;
+      const panel = document.querySelector(".dashboard-panel");
+      if (!responses?.length) {
+        panel.innerHTML = `<div class="empty-state">No saved results yet. Sign in, open a participant link, and complete a quiz.</div>`;
+        return;
+      }
+      panel.innerHTML = responses.map((response) => {
+        const title = response.quizzes?.title || "Profile quiz";
+        const scoreItems = (response.scores || []).map((score) =>
+          `<span class="score-chip">${escapeHtml(score.title)} <strong>${score.scoring === "sum" ? escapeHtml(score.value) : `${Math.round(Number(score.value))}/100`}</strong></span>`
+        ).join("");
+        return `<article class="saved-result">
+          <div><h2>${escapeHtml(title)}</h2><p>${new Date(response.created_at).toLocaleString()}</p></div>
+          <div class="response-score-list">${scoreItems}</div>
+        </article>`;
+      }).join("");
+    } catch (error) {
+      console.error("Could not load participant results.", error);
+      const panel = document.querySelector(".dashboard-panel");
+      if (panel) panel.innerHTML = `<p class="auth-error">${escapeHtml(error.message)}</p><button class="button" data-action="reload-participant-results">Try again</button>`;
+    }
 }
 
 async function renderDashboard(message = "") {
@@ -661,10 +707,19 @@ async function submitResponse(quizId, answers, scores) {
     await supabaseRequest("/rest/v1/responses", {
       method: "POST",
       prefer: "return=minimal",
-      body: { quiz_id: quizId, answers, scores }
+      body: {
+        quiz_id: quizId,
+        participant_id: ownerSession?.user?.id ?? null,
+        answers,
+        scores
+      }
     });
     const status = document.getElementById("response-save-status");
-    if (status) status.textContent = "Your response was securely saved for the quiz owner.";
+    if (status) {
+      status.textContent = ownerSession?.user?.id
+        ? "Your response was saved to your account and shared with the quiz owner."
+        : "Your response was securely saved for the quiz owner.";
+    }
   } catch (error) {
     console.error("Could not save the participant response.", error);
     const status = document.getElementById("response-save-status");
@@ -839,6 +894,8 @@ document.addEventListener("click", async (event) => {
     renderEditor();
   } else if (action === "reload-dashboard") {
     renderDashboard();
+  } else if (action === "reload-participant-results") {
+    renderParticipantDashboard();
   } else if (action === "sign-out") {
     await signOut();
   } else if (action === "view-responses") {
@@ -901,7 +958,7 @@ document.addEventListener("submit", async (event) => {
   const errorOutput = document.getElementById("auth-error");
   if (errorOutput) errorOutput.textContent = "";
   try {
-    await signIn(String(values.get("email")), String(values.get("password")), createAccount);
+    await signIn(String(values.get("email")), String(values.get("password")), createAccount, authRole);
   } catch (error) {
     console.error("Owner authentication failed.", error);
     if (errorOutput) errorOutput.textContent = error.message;
@@ -909,6 +966,7 @@ document.addEventListener("submit", async (event) => {
 });
 
 document.getElementById("dashboard-button").addEventListener("click", () => renderDashboard());
+document.getElementById("participant-dashboard-button").addEventListener("click", () => renderParticipantDashboard());
 document.getElementById("export-button").addEventListener("click", exportQuiz);
 document.getElementById("import-file").addEventListener("change", (event) => {
   const file = event.target.files?.[0];

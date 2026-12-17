@@ -216,6 +216,10 @@ h3 { font-size: 13px; letter-spacing: -0.02em; }
 .owned-quiz h2 { margin: 0 0 5px; font-size: 15px; }
 .owned-quiz p { margin: 0; color: var(--muted); font-size: 10px; }
 .owned-quiz-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.saved-result { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.saved-result:last-child { border-bottom: 0; }
+.saved-result h2 { margin: 0 0 5px; font-size: 15px; }
+.saved-result p { margin: 0; color: var(--muted); font-size: 10px; }
 .summary-metrics { display: flex; flex-wrap: wrap; gap: 10px; padding: 17px 0; border-bottom: 1px solid var(--line); }
 .summary-metric { min-width: 116px; padding: 12px 14px; border-radius: 8px; background: #f8f7f2; }
 .summary-metric span { display: block; margin-bottom: 5px; color: var(--muted); font-size: 10px; }
@@ -330,6 +334,7 @@ h3 { font-size: 13px; letter-spacing: -0.02em; }
   .footer span:last-child { text-align: right; }
   .owned-quiz { align-items: flex-start; flex-direction: column; gap: 12px; }
   .owned-quiz-actions { justify-content: flex-start; }
+  .saved-result { align-items: flex-start; flex-direction: column; gap: 10px; }
   .response-entry summary { align-items: flex-start; flex-wrap: wrap; }
   .response-entry summary .response-score-list { width: 100%; margin-left: 0; justify-content: flex-start; }
 }
