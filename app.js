@@ -787,7 +787,7 @@ function renderResults() {
         <p class="small-label" style="margin-bottom:20px">${escapeHtml(activeQuiz.title)}</p>
         <div class="result-list">${resultsHtml}</div>
       </section>
-      ${renderQuizInformation(activeQuiz)}
+      ${renderQuizInformation(activeQuiz, true)}
       <div class="results-actions">
         <button class="button button-primary" data-action="retake-quiz" type="button">Retake quiz</button>
         <button class="button" data-action="back-editor" type="button">Back to studio</button>
@@ -797,7 +797,7 @@ function renderResults() {
     </div>`;
 }
 
-function renderQuizInformation(activeQuiz) {
+function renderQuizInformation(activeQuiz, expanded = false) {
   const isThreeDimensionalWisdom = activeQuiz.framework === "3D-WS"
     || activeQuiz.title === "3D-WS"
     || activeQuiz.sections?.some((section) => section.dimension === "Cognitive" || section.dimension === "Reflective" || section.dimension === "Affective");
@@ -812,29 +812,43 @@ function renderQuizInformation(activeQuiz) {
       ${descriptions ? `<ul class="quiz-dimension-descriptions">${descriptions}</ul>` : ""}
     </section>`;
   }
-  return `<section class="panel interpretation-panel" aria-labelledby="dimension-guide-title">
+  return `<section class="panel interpretation-panel full-3dws-information" aria-labelledby="dimension-guide-title">
     <p class="eyebrow">Understanding your profile</p>
-    <h2 id="dimension-guide-title">Wisdom has three connected dimensions</h2>
-    <p class="interpretation-intro">The 3D-WS treats these dimensions as distinct but related parts of wisdom. Your scores are averages across the relevant statements from both questionnaire parts; higher scores indicate responses more aligned with that dimension in this scale.</p>
+    <h2 id="dimension-guide-title">The Three-Dimensional Wisdom Scale</h2>
+    <p class="interpretation-intro">The Three-Dimensional Wisdom Scale (3D-WS), developed by Monika Ardelt (2003), is a psychological measure of wisdom. Unlike measures focused on pathology or distress, it emphasizes personal growth, self-reflection, and prosocial behavior.</p>
+    <p class="interpretation-intro">Wisdom is described through three interrelated dimensions. They are distinct, but the scale’s theoretical account treats all three as important to wisdom rather than interchangeable parts.</p>
     <div class="dimension-guides">
       <article class="dimension-guide">
         <span class="dimension-bullet" style="background:#7895a1"></span>
         <h3>Cognitive</h3>
-        <p>Seeking deeper understanding of life and human nature, including recognizing complexity, uncertainty, and the limits of what we know.</p>
+        <p>The capacity and willingness to understand life, including the significance and deeper meaning of events and interpersonal and intrapersonal matters. It includes recognizing both positive and negative aspects of human nature, the limits of knowledge, and life’s unpredictability and uncertainty. This dimension concerns understanding and beliefs informed by perspective-taking—not perspective-taking skill alone.</p>
       </article>
       <article class="dimension-guide">
         <span class="dimension-bullet" style="background:#d6ad5d"></span>
         <h3>Reflective</h3>
-        <p>Looking at situations from more than one perspective and noticing how our assumptions or projections can shape what we see. Reflection can support growth in the other dimensions.</p>
+        <p>Trying to see events and situations from multiple perspectives, including one’s own, and becoming aware of how subjectivity and projections can distort perception. This can lessen self-centeredness, support self-insight, and help people understand their own and others’ motives. The document describes reflection as a prerequisite for deeper cognitive understanding.</p>
       </article>
       <article class="dimension-guide">
         <span class="dimension-bullet" style="background:#e68a6e"></span>
         <h3>Affective</h3>
-        <p>Showing sympathy, compassion, and care toward other people, rather than indifference or hostility.</p>
+        <p>The presence of positive emotions and behavior toward other beings, including sympathy and compassion, and the absence of indifferent or negative emotions and behavior toward others.</p>
       </article>
     </div>
-    <p class="interpretation-note">The three scores describe related aspects, not a single label or diagnosis. Use them as a prompt for self-reflection; they are based on your answers and are not a clinical assessment.</p>
-    <p class="citation">Based on Ardelt, M. (2003). “Empirical assessment of a three-dimensional wisdom scale.” <em>Research on Aging, 25</em>(3), 275–324. <a href="https://doi.org/10.1177/0164027503025003004" target="_blank" rel="noopener noreferrer">doi:10.1177/0164027503025003004</a></p>
+    <details class="theory-details"${expanded ? " open" : ""}>
+      <summary>Read the full explanation of the dimensions and their relationships</summary>
+      <div class="theory-copy">
+        <h3>How the dimensions relate</h3>
+        <p>The cognitive, reflective, and affective dimensions are related but not conceptually identical. Understanding a deeper reality is different from feeling sympathy and compassion. The document’s theoretical framing argues that all three need to be present for wisdom: cognitive ability without care may be intelligence rather than wisdom; good intentions without understanding may not be effective in interacting with others. As Vaillant (1993, p. 158) observed, “we can all imagine care without wisdom, but not wisdom without care.” Without reflection, one might be a sympathetic counselor unable to help oneself (Schmidbauer, 1977).</p>
+        <h3>Why reflection matters</h3>
+        <p>The reflective dimension is described as crucial because it can support development of both cognitive and affective wisdom (Ardelt, 2000a). Considering multiple points of view and reducing subjectivity and projections can deepen understanding of life and human nature. Projections may distort reality and accompany difficult emotions such as depression, anger, or hatred. Through self-reflection, people may learn to acknowledge present reality, avoid reacting automatically to unpleasant sensations, and understand their own and others’ motives and behavior. In this account, reduced self-centeredness can make genuine sympathy and compassion more possible (Clayton &amp; Birren, 1980; Hart, 1987; Kramer, 1990; Pascual-Leone, 1990).</p>
+        <h3>What the items are intended to assess</h3>
+        <p>Cognitive items concern thorough understanding of situations and phenomena, ambiguity in human nature, and uncertainty in life; they should not measure perspective-taking alone. Reflective items concern efforts to overcome subjectivity by considering different perspectives, and avoiding the tendency to blame other people or circumstances for one’s situation. Affective items concern positive, compassionate responses to others and the absence of indifference or hostility. The scale uses Likert-type responses; this quiz reports the average for each dimension after applying the supplied standard/reverse scoring key.</p>
+        <p>These are conceptual descriptions, not a diagnosis or a verdict about a person. The dimensions are related, and a score should be understood in the context of the questionnaire and its scoring method.</p>
+        <p class="citation">The document also cites Ardelt (2000b); Blanchard-Fields &amp; Norris (1995); Chandler &amp; Holliday (1990); Kekes (1983); Sternberg (1990); Clayton (1982); Csikszentmihalyi &amp; Rathunde (1990); Kramer (1990); Orwoll &amp; Achenbaum (1993); Rathunde (1995); Taranto (1989); Webster (2003); Vaillant (1993); Schmidbauer (1977); Hart (1987); and Pascual-Leone (1990).</p>
+      </div>
+    </details>
+    <p class="interpretation-note">Your scores summarize your responses; higher scores are described by the source as indicating greater wisdom. Use this profile as a starting point for reflection, not as a clinical assessment or fixed label.</p>
+    <p class="citation">Source: Ardelt, M. (2003). “Empirical assessment of a three-dimensional wisdom scale.” <em>Research on Aging, 25</em>(3), 275–324. <a href="https://doi.org/10.1177/0164027503025003004" target="_blank" rel="noopener noreferrer">doi:10.1177/0164027503025003004</a></p>
   </section>`;
 }
 
