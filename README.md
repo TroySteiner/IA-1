@@ -27,7 +27,9 @@ The Supabase publishable anon key is intended for browser use. **Never put a `se
 ## Features
 
 - Edit quiz titles, descriptions, dimensions, rating statements, and per-dimension scales/scoring.
-- Set participant instructions and custom response labels for each scale point (the starter quiz uses the requested five-point agree/disagree scale).
+- The bundled 3D-WS questionnaire contains all 39 supplied statements, grouped into Agreement and True of me parts, with Cognitive, Reflective, and Affective scores in each part.
+- `Standard` items use the selected response value directly; `Reverse` items invert the value before averaging the dimension score.
+- Set participant instructions and custom response labels for each scale point.
 - Reverse-score individual statements and preview profile scores.
 - Create an owner account, publish/update quizzes, and copy participant links.
 - Store participant answers and calculated scores in Supabase.

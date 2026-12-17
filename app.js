@@ -41,51 +41,30 @@ function makeSection(title = "New dimension") {
 }
 
 function makeStarterQuiz() {
-  const sections = [
-    {
-      title: "Curiosity",
-      description: "How naturally do you explore new ideas and possibilities?",
-      questions: [
-        ["I enjoy exploring topics I know little about.", false],
-        ["I often look for a different way to solve a problem.", false],
-        ["I prefer familiar routines over trying something new.", true]
-      ]
-    },
-    {
-      title: "Connection",
-      description: "How do you relate to people and the energy around you?",
-      questions: [
-        ["I feel energized after a meaningful conversation.", false],
-        ["I make space to understand perspectives different from mine.", false],
-        ["I find it difficult to reach out when someone needs support.", true]
-      ]
-    },
-    {
-      title: "Follow-through",
-      description: "How do you turn intentions into action?",
-      scoring: "sum",
-      questions: [
-        ["I break a big task into smaller next steps.", false],
-        ["I keep going even when progress feels slow.", false],
-        ["I often leave important tasks until the last minute.", true]
-      ]
+  const grouped = new Map();
+  for (const [instruction, statement, dimension, scoring] of window.QUIZ_3D_WS.items) {
+    const part = instruction.startsWith("How strongly") ? "Agreement" : "True of me";
+    const key = `${part}:${dimension}`;
+    if (!grouped.has(key)) {
+      const section = makeSection(`${dimension} · ${part}`);
+      section.instruction = instruction;
+      section.description = "";
+      section.scoring = "average";
+      section.responseLabels = part === "Agreement"
+        ? ["Agree Strongly", "Agree a Little", "Neither Agree nor Disagree", "Disagree a Little", "Disagree Strongly"]
+        : ["Definitely True of Myself", "Somewhat True of Myself", "Neither True nor Not True of Myself", "Somewhat Not True of Myself", "Not True of Myself"];
+      section.lowLabel = section.responseLabels[0];
+      section.highLabel = section.responseLabels.at(-1);
+      section.questions = [];
+      grouped.set(key, section);
     }
-  ].map((item) => ({
-    ...makeSection(item.title),
-    description: item.description,
-    instruction: "How strongly do you agree or disagree with the following statements?",
-    responseLabels: [
-      "Agree Strongly",
-      "Agree a Little",
-      "Neither Agree nor Disagree",
-      "Disagree a Little",
-      "Disagree Strongly"
-    ],
-    lowLabel: "Agree Strongly",
-    highLabel: "Disagree Strongly",
-    scoring: item.scoring ?? "average",
-    questions: item.questions.map(([prompt, reverse]) => ({ ...makeQuestion(prompt), reverse }))
-  }));
+    grouped.get(key).questions.push({ ...makeQuestion(statement), reverse: scoring === "Reverse" });
+  }
+  return {
+    title: window.QUIZ_3D_WS.title,
+    description: "A 39-statement questionnaire in two parts, with separate Cognitive, Reflective, and Affective scores for each part.",
+    sections: [...grouped.values()]
+  };
   return {
     title: "Your Personal Compass",
     description: "A thoughtful check-in on the patterns that shape how you think, connect, and get things done.",
@@ -126,20 +105,8 @@ function loadQuiz() {
       const parsed = JSON.parse(saved);
       if (validQuiz(parsed)) {
         if (parsed.title === "Your Personal Compass") {
-          parsed.sections.forEach((section) => {
-            if (!section.responseLabels && section.lowLabel === "Not at all like me" && section.highLabel === "Very much like me") {
-              section.instruction = "How strongly do you agree or disagree with the following statements?";
-              section.responseLabels = [
-                "Agree Strongly",
-                "Agree a Little",
-                "Neither Agree nor Disagree",
-                "Disagree a Little",
-                "Disagree Strongly"
-              ];
-              section.lowLabel = "Agree Strongly";
-              section.highLabel = "Disagree Strongly";
-            }
-          });
+          localStorage.setItem("form-and-field-imported-questionnaire-pending", "true");
+          return makeStarterQuiz();
         }
         return parsed;
       }
@@ -155,6 +122,10 @@ let quiz = loadQuiz();
 let route = { page: "editor", quiz: null, quizId: null };
 let quizSession = null;
 let ownerSession = loadSession();
+if (localStorage.getItem("form-and-field-imported-questionnaire-pending") === "true" && ownerSession?.user?.id) {
+  localStorage.removeItem(`form-and-field-published-quiz-${ownerSession.user.id}`);
+  localStorage.removeItem("form-and-field-imported-questionnaire-pending");
+}
 let publishedQuizId = localStorage.getItem("form-and-field-published-quiz-id-v1");
 let toastTimer;
 let authRole = "owner";
@@ -230,6 +201,10 @@ async function signIn(email, password, createAccount = false, role = "owner", di
     return;
   }
   saveSession(result);
+  if (localStorage.getItem("form-and-field-imported-questionnaire-pending") === "true") {
+    localStorage.removeItem(`form-and-field-published-quiz-${result.user.id}`);
+    localStorage.removeItem("form-and-field-imported-questionnaire-pending");
+  }
   publishedQuizId = localStorage.getItem(`form-and-field-published-quiz-${result.user.id}`);
   if (role === "participant") renderParticipantDashboard();
   else renderDashboard();
