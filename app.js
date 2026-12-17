@@ -47,6 +47,8 @@ function makeStarterQuiz() {
     const key = `${part}:${dimension}`;
     if (!grouped.has(key)) {
       const section = makeSection(`${dimension} · ${part}`);
+      section.dimension = dimension;
+      section.part = part;
       section.instruction = instruction;
       section.description = "";
       section.scoring = "average";
@@ -270,8 +272,9 @@ function showToast(message) {
   toastTimer = setTimeout(() => toast.classList.remove("visible"), 2800);
 }
 
-function sectionScoreLabel(section) {
-  return section.scoring === "sum" ? "Raw total" : "Average · 0–100";
+function formatScore(score) {
+  if (score.scoring === "sum") return String(score.value);
+  return `${Number(score.value).toFixed(2)} / ${score.max}`;
 }
 
 function renderAuth(message = "", role = "owner") {
@@ -330,7 +333,7 @@ async function renderParticipantDashboard(message = "") {
       panel.innerHTML = responses.map((response) => {
         const title = response.quizzes?.title || "Profile quiz";
         const scoreItems = (response.scores || []).map((score) =>
-          `<span class="score-chip">${escapeHtml(score.title)} <strong>${score.scoring === "sum" ? escapeHtml(score.value) : `${Math.round(Number(score.value))}/100`}</strong></span>`
+          `<span class="score-chip">${escapeHtml(score.title)} <strong>${escapeHtml(formatScore(score))}</strong></span>`
         ).join("");
         return `<article class="saved-result">
           <div><h2>${escapeHtml(title)}</h2><p>${new Date(response.created_at).toLocaleString()}</p></div>
@@ -434,18 +437,19 @@ function renderResponses(quizId, responses, profiles = []) {
   const profileNames = new Map(profiles.map((profile) => [profile.id, profile.display_name]));
   const scoreNames = new Map();
   responses.forEach((response) => (response.scores || []).forEach((score) => {
-    scoreNames.set(score.title, (scoreNames.get(score.title) || 0) + 1);
+    if (!scoreNames.has(score.title)) scoreNames.set(score.title, score.max);
   }));
   const summaries = [...scoreNames.keys()].map((name) => {
     const values = responses.flatMap((response) => (response.scores || []).filter((score) => score.title === name).map((score) => Number(score.value)));
     const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
-    return `<div class="summary-metric"><span>${escapeHtml(name)}</span><strong>${Math.round(average)}<small> avg.</small></strong></div>`;
+    const max = scoreNames.get(name);
+    return `<div class="summary-metric"><span>${escapeHtml(name)}</span><strong>${average.toFixed(2)}<small> avg. / ${max ?? ""}</small></strong></div>`;
   }).join("");
   const rows = responses.map((response, index) => {
     const participantName = response.participant_id
       ? (profileNames.get(response.participant_id) || "Signed-in participant")
       : "Anonymous participant";
-    const scores = (response.scores || []).map((score) => `<span class="score-chip">${escapeHtml(score.title)} <strong>${score.scoring === "sum" ? escapeHtml(score.value) : `${Math.round(Number(score.value))}/100`}</strong></span>`).join("");
+    const scores = (response.scores || []).map((score) => `<span class="score-chip">${escapeHtml(score.title)} <strong>${escapeHtml(formatScore(score))}</strong></span>`).join("");
     return `<details class="response-entry">
       <summary><span class="response-index">#${responses.length - index}</span><span><strong>${escapeHtml(participantName)}</strong><br>${new Date(response.created_at).toLocaleString()}</span><span class="response-score-list">${scores}</span></summary>
       <div class="response-detail"><h3>Recorded dimension scores</h3><div class="response-score-list">${scores || "No scores recorded."}</div><h3>Answers</h3><pre>${escapeHtml(JSON.stringify(response.answers, null, 2))}</pre></div>
@@ -492,7 +496,7 @@ function renderEditor() {
         <div class="field">
           <label>Scoring method</label>
           <select class="select-input" data-field="scoring">
-            <option value="average" ${section.scoring === "average" ? "selected" : ""}>Average · normalized to 0–100</option>
+            <option value="average" ${section.scoring === "average" ? "selected" : ""}>Average · response scale</option>
             <option value="sum" ${section.scoring === "sum" ? "selected" : ""}>Sum · raw total</option>
           </select>
         </div>
@@ -666,25 +670,41 @@ function renderQuestion() {
 }
 
 function calculateScores(activeQuiz) {
-  return activeQuiz.sections.map((section, index) => {
+  const grouped = new Map();
+  activeQuiz.sections.forEach((section) => {
     const min = Number(section.min);
     const max = Number(section.max);
+    const title = section.dimension || section.title;
+    if (!grouped.has(title)) {
+      grouped.set(title, {
+        title,
+        scoring: section.scoring === "sum" ? "sum" : "average",
+        values: [],
+        total: 0,
+        min,
+        max,
+        color: COLORS[grouped.size % COLORS.length]
+      });
+    }
+    const group = grouped.get(title);
+    group.min = Math.min(group.min, min);
+    group.max = Math.max(group.max, max);
     const values = section.questions.map((question) => {
       const answer = Number(quizSession.answers[question.id]);
       return question.reverse ? max - (answer - min) : answer;
     });
-    const total = values.reduce((sum, value) => sum + value, 0);
-    const average = total / values.length;
-    return {
-      title: section.title || `Dimension ${index + 1}`,
-      scoring: section.scoring === "sum" ? "sum" : "average",
-      value: section.scoring === "sum" ? total : ((average - min) / (max - min)) * 100,
-      min,
-      max,
-      count: values.length,
-      color: COLORS[index % COLORS.length]
-    };
+    group.values.push(...values);
+    group.total += values.reduce((sum, value) => sum + value, 0);
   });
+  return [...grouped.values()].map((group) => ({
+    title: group.title,
+    scoring: group.scoring,
+    value: group.scoring === "sum" ? group.total : group.values.reduce((sum, value) => sum + value, 0) / group.values.length,
+    min: group.min,
+    max: group.max,
+    count: group.values.length,
+    color: group.color
+  }));
 }
 
 function renderResults() {
@@ -708,11 +728,12 @@ function renderResults() {
         <p class="sum-caption">Raw total across ${score.count} statements · scale ${score.min}–${score.max}</p>
       </div>`;
     }
-    const value = Math.round(score.value);
+    const value = Number(score.value);
+    const percent = Math.max(0, Math.min(100, ((value - score.min) / (score.max - score.min)) * 100));
     return `<div class="result-item">
-      <div class="result-heading"><h2>${escapeHtml(score.title)}</h2><span class="result-value">${value}<span style="font-size:10px;font-weight:500"> / 100</span></span></div>
-      <div class="result-track"><div class="result-bar" style="width:${value}%;background:${score.color}"></div></div>
-      <div class="result-caption"><span>${escapeHtml(score.count === 1 ? "Based on 1 statement" : `Based on ${score.count} statements`)}</span><span>${value < 34 ? "An area to explore" : value < 67 ? "A developing strength" : "A strong pattern"}</span></div>
+      <div class="result-heading"><h2>${escapeHtml(score.title)}</h2><span class="result-value">${value.toFixed(2)}<span style="font-size:10px;font-weight:500"> / ${score.max}</span></span></div>
+      <div class="result-track"><div class="result-bar" style="width:${percent}%;background:${score.color}"></div></div>
+      <div class="result-caption"><span>Average across ${score.count} statements</span><span>Response scale ${score.min}–${score.max}</span></div>
     </div>`;
   }).join("");
   document.getElementById("app").innerHTML = `
@@ -731,7 +752,7 @@ function renderResults() {
         <button class="button" data-action="back-editor" type="button">Back to studio</button>
       </div>
       ${route.quizId ? `<p class="quiz-footer-note" id="response-save-status" role="status">Saving your response…</p>` : ""}
-      <p class="results-disclaimer">This profile is based only on your answers in this session. Scores are calculated separately for each dimension using the scoring methods selected by the quiz creator.</p>
+      <p class="results-disclaimer">This profile is based only on your answers in this session. Each dimension score is the average response across all its statements, including items from both questionnaire parts. Reverse-scored items are inverted before averaging.</p>
     </div>`;
 }
 
