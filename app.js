@@ -64,6 +64,7 @@ function makeStarterQuiz() {
   }
   return {
     title: window.QUIZ_3D_WS.title,
+    framework: "3D-WS",
     description: "A 39-statement questionnaire in two parts, with separate Cognitive, Reflective, and Affective scores for each part.",
     sections: [...grouped.values()]
   };
@@ -341,7 +342,7 @@ async function renderParticipantDashboard(message = "") {
       <section class="panel dashboard-panel"><p class="muted">Loading your results…</p></section>`;
     try {
       const responses = await supabaseRequest(
-        `/rest/v1/responses?select=id,quiz_id,created_at,scores,quizzes(title)&participant_id=eq.${encodeURIComponent(ownerSession.user.id)}&order=created_at.desc&limit=100`
+        `/rest/v1/responses?select=id,quiz_id,created_at,scores,quizzes(title,description,definition)&participant_id=eq.${encodeURIComponent(ownerSession.user.id)}&order=created_at.desc&limit=100`
       );
       if (route.page !== "participant-results") return;
       const panel = document.querySelector(".dashboard-panel");
@@ -357,6 +358,10 @@ async function renderParticipantDashboard(message = "") {
         return `<article class="saved-result">
           <div><h2>${escapeHtml(title)}</h2><p>${new Date(response.created_at).toLocaleString()}</p></div>
           <div class="response-score-list">${scoreItems}</div>
+          <details class="saved-result-info">
+            <summary>About this quiz and its dimensions</summary>
+            ${renderQuizInformation(response.quizzes?.definition || { title, description: response.quizzes?.description || "" })}
+          </details>
         </article>`;
       }).join("");
     } catch (error) {
@@ -782,30 +787,7 @@ function renderResults() {
         <p class="small-label" style="margin-bottom:20px">${escapeHtml(activeQuiz.title)}</p>
         <div class="result-list">${resultsHtml}</div>
       </section>
-      <section class="panel interpretation-panel" aria-labelledby="dimension-guide-title">
-        <p class="eyebrow">Understanding your profile</p>
-        <h2 id="dimension-guide-title">Wisdom has three connected dimensions</h2>
-        <p class="interpretation-intro">The 3D-WS treats these dimensions as distinct but related parts of wisdom. Your scores are averages across the relevant statements from both questionnaire parts; higher scores indicate responses more aligned with that dimension in this scale.</p>
-        <div class="dimension-guides">
-          <article class="dimension-guide">
-            <span class="dimension-bullet" style="background:#7895a1"></span>
-            <h3>Cognitive</h3>
-            <p>Seeking deeper understanding of life and human nature, including recognizing complexity, uncertainty, and the limits of what we know.</p>
-          </article>
-          <article class="dimension-guide">
-            <span class="dimension-bullet" style="background:#d6ad5d"></span>
-            <h3>Reflective</h3>
-            <p>Looking at situations from more than one perspective and noticing how our assumptions or projections can shape what we see. Reflection can support growth in the other dimensions.</p>
-          </article>
-          <article class="dimension-guide">
-            <span class="dimension-bullet" style="background:#e68a6e"></span>
-            <h3>Affective</h3>
-            <p>Showing sympathy, compassion, and care toward other people, rather than indifference or hostility.</p>
-          </article>
-        </div>
-        <p class="interpretation-note">The three scores describe related aspects, not a single label or diagnosis. Use them as a prompt for self-reflection; they are based on your answers today and are not a clinical assessment.</p>
-        <p class="citation">Based on Ardelt, M. (2003). “Empirical assessment of a three-dimensional wisdom scale.” <em>Research on Aging, 25</em>(3), 275–324. <a href="https://doi.org/10.1177/0164027503025003004" target="_blank" rel="noopener noreferrer">doi:10.1177/0164027503025003004</a></p>
-      </section>
+      ${renderQuizInformation(activeQuiz)}
       <div class="results-actions">
         <button class="button button-primary" data-action="retake-quiz" type="button">Retake quiz</button>
         <button class="button" data-action="back-editor" type="button">Back to studio</button>
@@ -813,6 +795,47 @@ function renderResults() {
       ${route.quizId ? `<p class="quiz-footer-note" id="response-save-status" role="status">Saving your response…</p>` : ""}
       <p class="results-disclaimer">This profile is based only on your answers in this session. Each dimension score is the average response across all its statements, including items from both questionnaire parts. Reverse-scored items are inverted before averaging.</p>
     </div>`;
+}
+
+function renderQuizInformation(activeQuiz) {
+  const isThreeDimensionalWisdom = activeQuiz.framework === "3D-WS"
+    || activeQuiz.title === "3D-WS"
+    || activeQuiz.sections?.some((section) => section.dimension === "Cognitive" || section.dimension === "Reflective" || section.dimension === "Affective");
+  if (!isThreeDimensionalWisdom) {
+    const descriptions = (activeQuiz.sections || [])
+      .filter((section) => section.description)
+      .map((section) => `<li><strong>${escapeHtml(section.title)}</strong>: ${escapeHtml(section.description)}</li>`)
+      .join("");
+    return `<section class="panel interpretation-panel">
+      <p class="eyebrow">About this quiz</p>
+      ${activeQuiz.description ? `<p class="interpretation-intro">${escapeHtml(activeQuiz.description)}</p>` : "<p class=\"interpretation-intro\">These scores summarize your responses for this quiz.</p>"}
+      ${descriptions ? `<ul class="quiz-dimension-descriptions">${descriptions}</ul>` : ""}
+    </section>`;
+  }
+  return `<section class="panel interpretation-panel" aria-labelledby="dimension-guide-title">
+    <p class="eyebrow">Understanding your profile</p>
+    <h2 id="dimension-guide-title">Wisdom has three connected dimensions</h2>
+    <p class="interpretation-intro">The 3D-WS treats these dimensions as distinct but related parts of wisdom. Your scores are averages across the relevant statements from both questionnaire parts; higher scores indicate responses more aligned with that dimension in this scale.</p>
+    <div class="dimension-guides">
+      <article class="dimension-guide">
+        <span class="dimension-bullet" style="background:#7895a1"></span>
+        <h3>Cognitive</h3>
+        <p>Seeking deeper understanding of life and human nature, including recognizing complexity, uncertainty, and the limits of what we know.</p>
+      </article>
+      <article class="dimension-guide">
+        <span class="dimension-bullet" style="background:#d6ad5d"></span>
+        <h3>Reflective</h3>
+        <p>Looking at situations from more than one perspective and noticing how our assumptions or projections can shape what we see. Reflection can support growth in the other dimensions.</p>
+      </article>
+      <article class="dimension-guide">
+        <span class="dimension-bullet" style="background:#e68a6e"></span>
+        <h3>Affective</h3>
+        <p>Showing sympathy, compassion, and care toward other people, rather than indifference or hostility.</p>
+      </article>
+    </div>
+    <p class="interpretation-note">The three scores describe related aspects, not a single label or diagnosis. Use them as a prompt for self-reflection; they are based on your answers and are not a clinical assessment.</p>
+    <p class="citation">Based on Ardelt, M. (2003). “Empirical assessment of a three-dimensional wisdom scale.” <em>Research on Aging, 25</em>(3), 275–324. <a href="https://doi.org/10.1177/0164027503025003004" target="_blank" rel="noopener noreferrer">doi:10.1177/0164027503025003004</a></p>
+  </section>`;
 }
 
 async function submitResponse(quizId, answers, scores) {
