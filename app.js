@@ -130,6 +130,7 @@ if (localStorage.getItem("form-and-field-imported-questionnaire-pending") === "t
 }
 let publishedQuizId = localStorage.getItem("form-and-field-published-quiz-id-v1");
 let toastTimer;
+let advanceTimer = null;
 let authRole = "owner";
 
 function isSupabaseConfigured() {
@@ -603,6 +604,8 @@ function beginQuiz(value, isShared = false, quizId = null) {
     return;
   }
   route = { page: "intro", quiz: randomizeQuiz(value), quizId };
+  clearTimeout(advanceTimer);
+  advanceTimer = null;
   quizSession = { answers: {}, sectionIndex: 0, isShared, submitted: false };
   renderIntro();
 }
@@ -679,11 +682,26 @@ function renderQuestion() {
       </section>
       <div class="quiz-nav">
         <button class="button" data-action="previous-question" type="button" ${questionNumber === 0 ? "disabled" : ""}>← Previous</button>
-        <p class="unanswered" id="unanswered-message" aria-live="polite"></p>
-        <button class="button button-primary" data-action="next-question" type="button">${questionNumber === totalQuestions - 1 ? "See my profile" : "Next statement"} <span aria-hidden="true">→</span></button>
+        <p class="unanswered" id="unanswered-message" aria-live="polite">Select an option to continue automatically.</p>
       </div>
       <p class="quiz-footer-note">${route.quizId ? "Your answers and profile scores will be saved for the quiz owner." : "Preview mode: your responses stay in this browser and are not sent to a server."}</p>
     </div>`;
+}
+
+function advanceQuestion() {
+  clearTimeout(advanceTimer);
+  advanceTimer = null;
+  if (route.page !== "question" || !quizSession) return;
+  const section = route.quiz.sections[quizSession.sectionIndex];
+  const question = section.questions[quizSession.questionIndex];
+  if (!Number.isFinite(quizSession.answers[question.id])) return;
+  quizSession.questionIndex += 1;
+  if (quizSession.questionIndex >= section.questions.length) {
+    quizSession.sectionIndex += 1;
+    quizSession.questionIndex = 0;
+  }
+  if (quizSession.sectionIndex >= route.quiz.sections.length) renderResults();
+  else renderQuestion();
 }
 
 function calculateScores(activeQuiz) {
@@ -930,7 +948,9 @@ document.addEventListener("change", (event) => {
     const question = section.questions[quizSession.questionIndex];
     quizSession.answers[question.id] = Number(target.value);
     const warning = document.getElementById("unanswered-message");
-    if (warning) warning.textContent = "";
+    if (warning) warning.textContent = "Moving to the next statement…";
+    clearTimeout(advanceTimer);
+    advanceTimer = setTimeout(advanceQuestion, 220);
     return;
   }
   if (!target.dataset.field) return;
@@ -1007,25 +1027,15 @@ document.addEventListener("click", async (event) => {
       renderResults();
     }
   } else if (action === "start-quiz") {
+    clearTimeout(advanceTimer);
+    advanceTimer = null;
     route.page = "question";
     quizSession.sectionIndex = 0;
     quizSession.questionIndex = 0;
     renderQuestion();
-  } else if (action === "next-question") {
-    const section = route.quiz.sections[quizSession.sectionIndex];
-    const question = section.questions[quizSession.questionIndex];
-    if (!Number.isFinite(quizSession.answers[question.id])) {
-      document.getElementById("unanswered-message").textContent = "Choose a response to continue.";
-      return;
-    }
-    quizSession.questionIndex += 1;
-    if (quizSession.questionIndex >= section.questions.length) {
-      quizSession.sectionIndex += 1;
-      quizSession.questionIndex = 0;
-    }
-    if (quizSession.sectionIndex >= route.quiz.sections.length) renderResults();
-    else renderQuestion();
   } else if (action === "previous-question") {
+    clearTimeout(advanceTimer);
+    advanceTimer = null;
     if (quizSession.questionIndex > 0) quizSession.questionIndex -= 1;
     else if (quizSession.sectionIndex > 0) {
       quizSession.sectionIndex -= 1;
@@ -1033,6 +1043,8 @@ document.addEventListener("click", async (event) => {
     }
     renderQuestion();
   } else if (action === "back-editor") {
+    clearTimeout(advanceTimer);
+    advanceTimer = null;
     history.replaceState(null, "", location.href.split("#")[0]);
     quizSession = null;
     renderEditor();

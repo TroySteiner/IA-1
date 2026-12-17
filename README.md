@@ -31,6 +31,7 @@ The Supabase publishable anon key is intended for browser use. **Never put a `se
 - `Standard` items use the selected response value directly; `Reverse` items invert the value before averaging the dimension score.
 - Results explain the cognitive, reflective, and affective dimensions, how to interpret higher scores, and cite Ardelt (2003).
 - The participant question flow hides dimension/section names and shuffles both section and statement order for each attempt.
+- Selecting a response automatically advances to the next statement and completes the quiz after the final response.
 - Set participant instructions and custom response labels for each scale point.
 - Reverse-score individual statements and preview profile scores.
 - Create an owner account, publish/update quizzes, and copy participant links.
