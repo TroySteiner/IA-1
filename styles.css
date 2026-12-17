@@ -248,17 +248,17 @@ h3 { font-size: 13px; letter-spacing: -0.02em; }
 .quiz-instruction { margin-bottom: 12px; color: var(--ink); font-weight: 600; }
 .response-card { padding: 25px 27px; }
 .response-question { margin: 0 0 18px; font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif; font-size: 23px; font-weight: 400; line-height: 1.35; letter-spacing: -0.02em; }
-.response-options { display: grid; grid-template-columns: repeat(var(--option-count), 1fr); gap: 8px; }
+.response-options { display: grid; grid-template-columns: repeat(var(--option-count), minmax(0, 1fr)); gap: 8px; }
 .response-option { position: relative; }
 .response-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .response-option span {
-  min-height: 54px;
-  padding: 8px 6px;
+  min-height: 64px;
+  padding: 9px 7px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
@@ -268,8 +268,8 @@ h3 { font-size: 13px; letter-spacing: -0.02em; }
 }
 .response-option input:checked + span { border-color: var(--green); background: var(--mint); color: var(--green-dark); }
 .response-option input:focus-visible + span { outline: 3px solid #2e655533; outline-offset: 2px; }
-.response-number { font-size: 14px; font-weight: 700; }
-.response-label { color: var(--muted); font-size: 8px; line-height: 1.25; }
+.response-number { order: 2; color: #78817b; font-size: 10px; font-weight: 600; }
+.response-label { order: 1; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.3; }
 .response-option input:checked + span .response-label { color: var(--green-dark); }
 .quiz-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 19px; }
 .quiz-nav .button { min-width: 105px; }
@@ -338,9 +338,9 @@ h3 { font-size: 13px; letter-spacing: -0.02em; }
   .questions { padding: 2px 14px 12px; }
   .response-card { padding: 20px 16px; }
   .response-question { font-size: 20px; }
-  .response-options { gap: 5px; }
-  .response-option span { min-height: 50px; }
-  .response-label { font-size: 7px; }
+  .response-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .response-option span { min-height: 58px; }
+  .response-label { font-size: 12px; }
   .results-panel { padding: 21px 18px; }
   .interpretation-panel { padding: 19px 16px; }
   .dimension-guides { grid-template-columns: 1fr; }
@@ -354,6 +354,5 @@ h3 { font-size: 13px; letter-spacing: -0.02em; }
 }
 @media (max-width: 390px) {
   .side-column { grid-template-columns: 1fr; }
-  .response-option span { min-height: 46px; }
-  .response-label { display: none; }
+  .response-option span { min-height: 56px; padding: 8px 6px; }
 }

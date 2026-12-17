@@ -30,6 +30,7 @@ The Supabase publishable anon key is intended for browser use. **Never put a `se
 - The bundled 3D-WS questionnaire contains all 39 supplied statements, grouped into Agreement and True of me parts; final Cognitive, Reflective, and Affective scores average all items across both parts.
 - `Standard` items use the selected response value directly; `Reverse` items invert the value before averaging the dimension score.
 - Results explain the cognitive, reflective, and affective dimensions, how to interpret higher scores, and cite Ardelt (2003).
+- The participant question flow hides dimension/section names and shuffles both section and statement order for each attempt.
 - Set participant instructions and custom response labels for each scale point.
 - Reverse-score individual statements and preview profile scores.
 - Create an owner account, publish/update quizzes, and copy participant links.

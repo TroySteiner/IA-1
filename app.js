@@ -272,6 +272,24 @@ function showToast(message) {
   toastTimer = setTimeout(() => toast.classList.remove("visible"), 2800);
 }
 
+function shuffle(items) {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
+
+function randomizeQuiz(value) {
+  const copy = JSON.parse(JSON.stringify(value));
+  copy.sections = shuffle(copy.sections).map((section) => ({
+    ...section,
+    questions: shuffle(section.questions)
+  }));
+  return copy;
+}
+
 function formatScore(score) {
   if (score.scoring === "sum") return String(score.value);
   return `${Number(score.value).toFixed(2)} / ${score.max}`;
@@ -584,7 +602,7 @@ function beginQuiz(value, isShared = false, quizId = null) {
     showToast("Add a statement to every question before taking or sharing this quiz.");
     return;
   }
-  route = { page: "intro", quiz: value, quizId };
+  route = { page: "intro", quiz: randomizeQuiz(value), quizId };
   quizSession = { answers: {}, sectionIndex: 0, isShared, submitted: false };
   renderIntro();
 }
@@ -647,7 +665,6 @@ function renderQuestion() {
         <span class="small-label">${questionNumber + 1} <span class="muted">/</span> ${totalQuestions}</span>
       </div>
       <div class="progress-track" role="progressbar" aria-valuenow="${questionNumber}" aria-valuemin="0" aria-valuemax="${totalQuestions}"><div class="progress-fill" style="width:${progress}%"></div></div>
-      <p class="quiz-section-title">${escapeHtml(section.title || `Dimension ${sectionIndex + 1}`)}</p>
       ${section.instruction ? `<p class="quiz-description quiz-instruction">${escapeHtml(section.instruction)}</p>` : ""}
       ${section.description ? `<p class="quiz-description">${escapeHtml(section.description)}</p>` : ""}
       <section class="panel response-card">
