@@ -177,12 +177,14 @@ async function supabaseRequest(path, options = {}, canRefresh = true) {
   return text ? JSON.parse(text) : null;
 }
 
-async function signIn(email, password, createAccount = false, role = "owner") {
+async function signIn(email, password, createAccount = false, role = "owner", displayName = "") {
   const endpoint = createAccount ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password";
   const response = await fetch(`${SUPABASE.url.replace(/\/$/, "")}${endpoint}`, {
     method: "POST",
     headers: { apikey: SUPABASE.anonKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password })
+    body: JSON.stringify(createAccount
+      ? { email, password, options: { data: { display_name: displayName } } }
+      : { email, password })
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.msg || result.message || result.error_description || result.error || "Authentication failed.");
@@ -277,6 +279,7 @@ function renderAuth(message = "", role = "owner") {
       <section class="panel auth-panel">
         <p class="eyebrow">${role === "participant" ? "Participant sign-in" : "Dashboard sign-in"}</p>
         <form id="auth-form">
+          <div class="field"><label for="owner-name">Display name <span class="muted">(required for new accounts)</span></label><input id="owner-name" class="text-input" name="display_name" type="text" autocomplete="name" maxlength="100"></div>
           <div class="field"><label for="owner-email">Email</label><input id="owner-email" class="text-input" name="email" type="email" autocomplete="email" required></div>
           <div class="field"><label for="owner-password">Password</label><input id="owner-password" class="text-input" name="password" type="password" minlength="8" autocomplete="current-password" required></div>
           <p class="auth-error" id="auth-error" aria-live="polite">${escapeHtml(message)}</p>
@@ -401,16 +404,23 @@ async function viewResponses(quizId) {
   const app = document.getElementById("app");
   app.innerHTML = `<div class="quiz-shell"><p class="muted">Loading responses…</p></div>`;
   try {
-    const responses = await supabaseRequest(`/rest/v1/responses?select=id,created_at,answers,scores&quiz_id=eq.${encodeURIComponent(quizId)}&order=created_at.desc&limit=100`);
+    const responses = await supabaseRequest(`/rest/v1/responses?select=id,created_at,answers,scores,participant_id&quiz_id=eq.${encodeURIComponent(quizId)}&order=created_at.desc&limit=100`);
+    const participantIds = [...new Set((responses || []).map((response) => response.participant_id).filter(Boolean))];
+    let profiles = [];
+    if (participantIds.length) {
+      const idFilter = participantIds.map((id) => encodeURIComponent(id)).join(",");
+      profiles = await supabaseRequest(`/rest/v1/profiles?select=id,display_name&id=in.(${idFilter})`);
+    }
     if (route.page !== "responses" || route.quizId !== quizId) return;
-    renderResponses(quizId, responses || []);
+    renderResponses(quizId, responses || [], profiles || []);
   } catch (error) {
     console.error("Could not load quiz responses.", error);
     app.innerHTML = `<div class="quiz-shell"><p class="auth-error">${escapeHtml(error.message)}</p><button class="button" data-action="owner-dashboard">Back to dashboard</button></div>`;
   }
 }
 
-function renderResponses(quizId, responses) {
+function renderResponses(quizId, responses, profiles = []) {
+  const profileNames = new Map(profiles.map((profile) => [profile.id, profile.display_name]));
   const scoreNames = new Map();
   responses.forEach((response) => (response.scores || []).forEach((score) => {
     scoreNames.set(score.title, (scoreNames.get(score.title) || 0) + 1);
@@ -421,9 +431,12 @@ function renderResponses(quizId, responses) {
     return `<div class="summary-metric"><span>${escapeHtml(name)}</span><strong>${Math.round(average)}<small> avg.</small></strong></div>`;
   }).join("");
   const rows = responses.map((response, index) => {
+    const participantName = response.participant_id
+      ? (profileNames.get(response.participant_id) || "Signed-in participant")
+      : "Anonymous participant";
     const scores = (response.scores || []).map((score) => `<span class="score-chip">${escapeHtml(score.title)} <strong>${score.scoring === "sum" ? escapeHtml(score.value) : `${Math.round(Number(score.value))}/100`}</strong></span>`).join("");
     return `<details class="response-entry">
-      <summary><span class="response-index">#${responses.length - index}</span><span>${new Date(response.created_at).toLocaleString()}</span><span class="response-score-list">${scores}</span></summary>
+      <summary><span class="response-index">#${responses.length - index}</span><span><strong>${escapeHtml(participantName)}</strong><br>${new Date(response.created_at).toLocaleString()}</span><span class="response-score-list">${scores}</span></summary>
       <div class="response-detail"><h3>Recorded dimension scores</h3><div class="response-score-list">${scores || "No scores recorded."}</div><h3>Answers</h3><pre>${escapeHtml(JSON.stringify(response.answers, null, 2))}</pre></div>
     </details>`;
   }).join("");
@@ -955,10 +968,17 @@ document.addEventListener("submit", async (event) => {
   const values = new FormData(form);
   const submitter = event.submitter;
   const createAccount = submitter?.value === "signup";
+  const displayName = String(values.get("display_name") || "").trim();
+  if (createAccount && !displayName) {
+    const errorOutput = document.getElementById("auth-error");
+    if (errorOutput) errorOutput.textContent = "Enter a display name for the new account.";
+    document.getElementById("owner-name")?.focus();
+    return;
+  }
   const errorOutput = document.getElementById("auth-error");
   if (errorOutput) errorOutput.textContent = "";
   try {
-    await signIn(String(values.get("email")), String(values.get("password")), createAccount, authRole);
+    await signIn(String(values.get("email")), String(values.get("password")), createAccount, authRole, displayName);
   } catch (error) {
     console.error("Owner authentication failed.", error);
     if (errorOutput) errorOutput.textContent = error.message;

@@ -32,6 +32,7 @@ The Supabase publishable anon key is intended for browser use. **Never put a `se
 - Store participant answers and calculated scores in Supabase.
 - Review recent submissions and score summaries in the owner dashboard.
 - Create a participant account and revisit saved quiz results across sessions and devices.
+- Ask for a required display name on new accounts and show it beside participant responses in the owner dashboard.
 - Keep a local draft and import/export quiz definitions as JSON.
 
 ## Data and privacy
