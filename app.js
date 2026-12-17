@@ -25,8 +25,16 @@ function makeSection(title = "New dimension") {
     description: "",
     min: 1,
     max: 5,
-    lowLabel: "Not at all like me",
-    highLabel: "Very much like me",
+    instruction: "How strongly do you agree or disagree with the following statements?",
+    responseLabels: [
+      "Agree Strongly",
+      "Agree a Little",
+      "Neither Agree nor Disagree",
+      "Disagree a Little",
+      "Disagree Strongly"
+    ],
+    lowLabel: "Agree Strongly",
+    highLabel: "Disagree Strongly",
     scoring: "average",
     questions: [makeQuestion()]
   };
@@ -65,6 +73,16 @@ function makeStarterQuiz() {
   ].map((item) => ({
     ...makeSection(item.title),
     description: item.description,
+    instruction: "How strongly do you agree or disagree with the following statements?",
+    responseLabels: [
+      "Agree Strongly",
+      "Agree a Little",
+      "Neither Agree nor Disagree",
+      "Disagree a Little",
+      "Disagree Strongly"
+    ],
+    lowLabel: "Agree Strongly",
+    highLabel: "Disagree Strongly",
     scoring: item.scoring ?? "average",
     questions: item.questions.map(([prompt, reverse]) => ({ ...makeQuestion(prompt), reverse }))
   }));
@@ -106,7 +124,25 @@ function loadQuiz() {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (validQuiz(parsed)) return parsed;
+      if (validQuiz(parsed)) {
+        if (parsed.title === "Your Personal Compass") {
+          parsed.sections.forEach((section) => {
+            if (!section.responseLabels && section.lowLabel === "Not at all like me" && section.highLabel === "Very much like me") {
+              section.instruction = "How strongly do you agree or disagree with the following statements?";
+              section.responseLabels = [
+                "Agree Strongly",
+                "Agree a Little",
+                "Neither Agree nor Disagree",
+                "Disagree a Little",
+                "Disagree Strongly"
+              ];
+              section.lowLabel = "Agree Strongly";
+              section.highLabel = "Disagree Strongly";
+            }
+          });
+        }
+        return parsed;
+      }
     }
   } catch (error) {
     console.error("Could not load the saved quiz.", error);
@@ -490,8 +526,8 @@ function renderEditor() {
           <input class="text-input" value="${section.questions.length}" readonly aria-label="Question count">
         </div>
         <div class="scale-labels">
-          <div class="field"><label>Low-end label</label><input class="text-input" data-field="low-label" value="${escapeHtml(section.lowLabel ?? "")}" placeholder="e.g. Not like me"></div>
-          <div class="field"><label>High-end label</label><input class="text-input" data-field="high-label" value="${escapeHtml(section.highLabel ?? "")}" placeholder="e.g. Very much like me"></div>
+        <div class="field"><label>Participant instruction</label><textarea class="text-area" data-field="instruction" placeholder="How should participants answer?">${escapeHtml(section.instruction ?? "How strongly do you agree or disagree with the following statements?")}</textarea></div>
+        <div class="field"><label>Response labels (one per scale point)</label><textarea class="text-area" data-field="response-labels" placeholder="One label per line">${escapeHtml((section.responseLabels ?? []).join("\n"))}</textarea></div>
         </div>
         <div class="reverse-note">Reverse-scored items are flipped before this dimension's score is calculated.</div>
       </div>
@@ -613,9 +649,17 @@ function renderQuestion() {
   const totalQuestions = flatQuestions.length;
   const questionNumber = flatQuestions.indexOf(currentQuestion);
   const selected = quizSession.answers[question.id];
-  const lowLabel = section.lowLabel || "Not at all like me";
-  const highLabel = section.highLabel || "Very much like me";
   const optionCount = Number(section.max) - Number(section.min) + 1;
+  const responseLabels = Array.isArray(section.responseLabels) && section.responseLabels.length === optionCount
+    ? section.responseLabels
+    : Array.from({ length: optionCount }, (_, index) => {
+      const value = Number(section.min) + index;
+      if (value === Number(section.min)) return section.lowLabel || "Strongly disagree";
+      if (value === Number(section.max)) return section.highLabel || "Strongly agree";
+      return String(value);
+    });
+  const lowLabel = responseLabels[0] || "";
+  const highLabel = responseLabels[responseLabels.length - 1] || "";
   const progress = (questionNumber / totalQuestions) * 100;
   document.getElementById("app").innerHTML = `
     <div class="quiz-shell">
@@ -625,13 +669,14 @@ function renderQuestion() {
       </div>
       <div class="progress-track" role="progressbar" aria-valuenow="${questionNumber}" aria-valuemin="0" aria-valuemax="${totalQuestions}"><div class="progress-fill" style="width:${progress}%"></div></div>
       <p class="quiz-section-title">${escapeHtml(section.title || `Dimension ${sectionIndex + 1}`)}</p>
+      ${section.instruction ? `<p class="quiz-description quiz-instruction">${escapeHtml(section.instruction)}</p>` : ""}
       ${section.description ? `<p class="quiz-description">${escapeHtml(section.description)}</p>` : ""}
       <section class="panel response-card">
         <p class="response-question">${escapeHtml(question.prompt || "Add a statement in the quiz editor before taking this quiz.")}</p>
         <div class="response-options" style="--option-count:${optionCount}" role="radiogroup" aria-label="Rate this statement">
           ${Array.from({ length: optionCount }, (_, index) => {
             const value = Number(section.min) + index;
-            return `<label class="response-option"><input type="radio" name="answer" value="${value}" ${Number(selected) === value ? "checked" : ""}><span><strong class="response-number">${value}</strong><small class="response-label">${value === Number(section.min) ? escapeHtml(lowLabel) : value === Number(section.max) ? escapeHtml(highLabel) : "&nbsp;"}</small></span></label>`;
+            return `<label class="response-option"><input type="radio" name="answer" value="${value}" ${Number(selected) === value ? "checked" : ""}><span><strong class="response-number">${value}</strong><small class="response-label">${escapeHtml(responseLabels[index] || "")}</small></span></label>`;
           }).join("")}
         </div>
         <div class="scale-legend"><span>${escapeHtml(lowLabel)}</span><span>${escapeHtml(highLabel)}</span></div>
@@ -756,6 +801,8 @@ function setField(target, value) {
     case "max": section.max = Math.max(Number(section.min) + 1, Math.min(10, Number(value))); break;
     case "low-label": section.lowLabel = value; break;
     case "high-label": section.highLabel = value; break;
+    case "instruction": section.instruction = value; break;
+    case "response-labels": section.responseLabels = value.split(/\r?\n/).map((label) => label.trim()); break;
     case "scoring": section.scoring = value === "sum" ? "sum" : "average"; break;
     case "question-prompt": if (question) question.prompt = value; break;
     case "reverse": if (question) question.reverse = target.checked; break;
