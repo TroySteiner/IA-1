@@ -297,6 +297,50 @@ function formatScore(score) {
   return `${Number(score.value).toFixed(2)} / ${score.max}`;
 }
 
+function canonicalDimensionTitle(score) {
+  const knownDimensions = ["Cognitive", "Affective", "Reflective"];
+  if (knownDimensions.includes(score.dimension)) return score.dimension;
+  const title = String(score.title || "");
+  const baseTitle = title.split(" · ")[0];
+  return knownDimensions.includes(baseTitle) ? baseTitle : title;
+}
+
+function consolidateDimensionScores(scores = []) {
+  const grouped = new Map();
+  for (const score of scores) {
+    const title = canonicalDimensionTitle(score);
+    if (!grouped.has(title)) {
+      grouped.set(title, { title, total: 0, count: 0, min: Number(score.min) || 1, max: Number(score.max) || 5 });
+    }
+    const group = grouped.get(title);
+    const min = Number(score.min) || group.min;
+    const max = Number(score.max) || group.max;
+    const count = Number(score.count) || 1;
+    let value = Number(score.value);
+    if (!Number.isFinite(value)) continue;
+    if (score.scoring === "average" && value > max) {
+      value = min + (value / 100) * (max - min);
+    }
+    group.total += value * count;
+    group.count += count;
+    group.min = Math.min(group.min, min);
+    group.max = Math.max(group.max, max);
+  }
+  const dimensionOrder = ["Cognitive", "Affective", "Reflective"];
+  return [...grouped.values()].map((group) => ({
+    title: group.title,
+    scoring: "average",
+    value: group.count ? group.total / group.count : 0,
+    min: group.min,
+    max: group.max,
+    count: group.count
+  })).sort((left, right) => {
+    const leftIndex = dimensionOrder.indexOf(left.title);
+    const rightIndex = dimensionOrder.indexOf(right.title);
+    return (leftIndex < 0 ? dimensionOrder.length : leftIndex) - (rightIndex < 0 ? dimensionOrder.length : rightIndex);
+  });
+}
+
 function renderAuth(message = "", role = "owner") {
   authRole = role;
   route = { page: "auth", quiz: null, quizId: null };
@@ -352,7 +396,7 @@ async function renderParticipantDashboard(message = "") {
       }
       panel.innerHTML = responses.map((response) => {
         const title = response.quizzes?.title || "Profile quiz";
-        const scoreItems = (response.scores || []).map((score) =>
+        const scoreItems = consolidateDimensionScores(response.scores || []).map((score) =>
           `<span class="score-chip">${escapeHtml(score.title)} <strong>${escapeHtml(formatScore(score))}</strong></span>`
         ).join("");
         return `<article class="saved-result">
@@ -460,11 +504,11 @@ async function viewResponses(quizId) {
 function renderResponses(quizId, responses, profiles = []) {
   const profileNames = new Map(profiles.map((profile) => [profile.id, profile.display_name]));
   const scoreNames = new Map();
-  responses.forEach((response) => (response.scores || []).forEach((score) => {
+  responses.forEach((response) => consolidateDimensionScores(response.scores || []).forEach((score) => {
     if (!scoreNames.has(score.title)) scoreNames.set(score.title, score.max);
   }));
   const summaries = [...scoreNames.keys()].map((name) => {
-    const values = responses.flatMap((response) => (response.scores || []).filter((score) => score.title === name).map((score) => Number(score.value)));
+    const values = responses.flatMap((response) => consolidateDimensionScores(response.scores || []).filter((score) => score.title === name).map((score) => Number(score.value)));
     const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
     const max = scoreNames.get(name);
     return `<div class="summary-metric"><span>${escapeHtml(name)}</span><strong>${average.toFixed(2)}<small> avg. / ${max ?? ""}</small></strong></div>`;
@@ -473,7 +517,7 @@ function renderResponses(quizId, responses, profiles = []) {
     const participantName = response.participant_id
       ? (profileNames.get(response.participant_id) || "Signed-in participant")
       : "Anonymous participant";
-    const scores = (response.scores || []).map((score) => `<span class="score-chip">${escapeHtml(score.title)} <strong>${escapeHtml(formatScore(score))}</strong></span>`).join("");
+    const scores = consolidateDimensionScores(response.scores || []).map((score) => `<span class="score-chip">${escapeHtml(score.title)} <strong>${escapeHtml(formatScore(score))}</strong></span>`).join("");
     return `<details class="response-entry">
       <summary><span class="response-index">#${responses.length - index}</span><span><strong>${escapeHtml(participantName)}</strong><br>${new Date(response.created_at).toLocaleString()}</span><span class="response-score-list">${scores}</span></summary>
       <div class="response-detail"><h3>Recorded dimension scores</h3><div class="response-score-list">${scores || "No scores recorded."}</div><h3>Answers</h3><pre>${escapeHtml(JSON.stringify(response.answers, null, 2))}</pre></div>
@@ -714,7 +758,7 @@ function calculateScores(activeQuiz) {
   activeQuiz.sections.forEach((section) => {
     const min = Number(section.min);
     const max = Number(section.max);
-    const title = section.dimension || section.title;
+    const title = section.dimension || canonicalDimensionTitle({ title: section.title }) || section.title;
     if (!grouped.has(title)) {
       grouped.set(title, {
         title,
@@ -736,6 +780,7 @@ function calculateScores(activeQuiz) {
     group.values.push(...values);
     group.total += values.reduce((sum, value) => sum + value, 0);
   });
+  const dimensionOrder = ["Cognitive", "Affective", "Reflective"];
   return [...grouped.values()].map((group) => ({
     title: group.title,
     scoring: group.scoring,
@@ -744,7 +789,7 @@ function calculateScores(activeQuiz) {
     max: group.max,
     count: group.values.length,
     color: group.color
-  }));
+  })).sort((left, right) => dimensionOrder.indexOf(left.title) - dimensionOrder.indexOf(right.title));
 }
 
 function renderResults() {
