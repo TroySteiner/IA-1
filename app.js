@@ -870,6 +870,58 @@ function renderResults() {
 }
 
 function renderQuizInformation(activeQuiz, expanded = false) {
+  const isAuthenticityInventory = activeQuiz.framework === "AI-3"
+    || activeQuiz.title === "AI-3"
+    || activeQuiz.sections?.some((section) =>
+      ["Awareness", "Behavioral", "Relational Orientation", "Unbiased Processing"].includes(section.dimension)
+    );
+  if (isAuthenticityInventory) {
+    return `<section class="panel interpretation-panel full-ai3-information" aria-labelledby="ai3-guide-title">
+      <p class="eyebrow">Understanding your profile</p>
+      <h2 id="ai3-guide-title">The Authenticity Inventory (AI-3)</h2>
+      <p class="interpretation-intro">The AI-3, developed by Michael Kernis and Brian Goldman, is a multidimensional measure of how people function in ways that are consistent with their true selves. It connects with positive psychology’s focus on congruence, personal growth, and well-being.</p>
+      <p class="interpretation-intro">Authenticity is more than simply “being yourself”: it involves knowing yourself, being open to accurate information about yourself, acting in line with your values and needs, and valuing honesty in close relationships.</p>
+      <div class="dimension-guides ai3-dimension-guides">
+        <article class="dimension-guide">
+          <span class="dimension-bullet" style="background:#7895a1"></span>
+          <h3>Awareness</h3>
+          <p>Awareness of and trust in your motives, feelings, desires, and self-relevant thoughts. This includes recognizing your strengths and weaknesses, different aspects of your personality, powerful emotions, and how these can shape behavior.</p>
+        </article>
+        <article class="dimension-guide">
+          <span class="dimension-bullet" style="background:#e68a6e"></span>
+          <h3>Behavioral</h3>
+          <p>Acting in accordance with your values, preferences, and needs, rather than acting falsely just to please others, gain rewards, or avoid punishment.</p>
+        </article>
+        <article class="dimension-guide">
+          <span class="dimension-bullet" style="background:#d6ad5d"></span>
+          <h3>Relational Orientation</h3>
+          <p>Valuing openness and truthfulness in close relationships, including wanting close others to know the real you—strengths and weaknesses—and being genuine rather than “fake” with them.</p>
+        </article>
+        <article class="dimension-guide">
+          <span class="dimension-bullet" style="background:#87759d"></span>
+          <h3>Unbiased Processing</h3>
+          <p>Being willing to consider self-relevant information without denying, distorting, exaggerating, or ignoring internal experiences and external feedback. This includes objectivity and acceptance of positive and negative aspects of yourself.</p>
+        </article>
+      </div>
+      <details class="theory-details"${expanded ? " open" : ""}>
+        <summary>Read more about how the AI-3 can be used</summary>
+        <div class="theory-copy">
+          <h3>Authenticity and well-being</h3>
+          <p>The accompanying overview presents authenticity as relevant to living with purpose, integrity, and well-being. The AI-3 considers both internal processes, such as self-awareness and self-honesty, and outward expressions, such as value-consistent action and openness in relationships. Used alongside other measures of well-being, it can add a perspective on how people understand and express their sense of self.</p>
+          <h3>Evaluating personal-growth work</h3>
+          <p>Personal-growth or positive-psychology interventions may aim to support self-congruence, self-compassion, and value-driven behavior. The overview gives values-clarification workshops and Acceptance and Commitment Therapy (ACT) as examples of interventions whose outcomes could include changes in self-awareness and value-consistent behavior. The AI-3 can be one source of information when evaluating such changes; it does not by itself establish that an intervention caused them.</p>
+          <h3>Noticing possible barriers</h3>
+          <p>The overview describes ways a person may experience tension between actions and values, behave mainly to satisfy social expectations, or find openness and self-expression difficult in close relationships. These scores can be used as prompts for reflection about such experiences—not as diagnoses or definitive judgments about a person.</p>
+          <h3>How to read these scores</h3>
+          <p>The four dimension scores are shown separately as averages of the supplied items in each dimension, after reversing items marked “Reverse.” They describe responses to this questionnaire and should be interpreted in the context of its item wording and scoring key. A higher average indicates more responses in the higher direction after reverse scoring; do not treat it as a clinical conclusion or a fixed label.</p>
+          <p class="interpretation-note">Source materials differ on questionnaire details: the supplied spreadsheet contains 44 items and specifies response values 1–5, while the accompanying document describes a 45-item inventory and mentions both 1–7 and 1–5 response ranges. This quiz follows the 44 items and 1–5 scale in the supplied spreadsheet. Confirm the intended instrument version and scoring guidance before research or high-stakes use.</p>
+          <p class="citation">The overview also notes that authenticity may be considered alongside measures such as the PERMA Profiler, Flourishing Scale, or Meaning in Life Questionnaire; these are examples, not required parts of this quiz.</p>
+        </div>
+      </details>
+      <p class="citation">Source: Kernis, M. H., &amp; Goldman, B. M. (2006). “A multicomponent conceptualization of authenticity: Theory and research.” <em>Advances in Experimental Social Psychology, 38</em>, 283–357. <a href="https://doi.org/10.1016/S0065-2601(06)38006-9" target="_blank" rel="noopener noreferrer">doi:10.1016/S0065-2601(06)38006-9</a></p>
+    </section>`;
+  }
+
   const isThreeDimensionalWisdom = activeQuiz.framework === "3D-WS"
     || activeQuiz.title === "3D-WS"
     || activeQuiz.sections?.some((section) => section.dimension === "Cognitive" || section.dimension === "Reflective" || section.dimension === "Affective");
