@@ -28,6 +28,7 @@ The Supabase publishable anon key is intended for browser use. **Never put a `se
 
 - Edit quiz titles, descriptions, dimensions, rating statements, and per-dimension scales/scoring.
 - The bundled 3D-WS questionnaire contains all 39 supplied statements, grouped into Agreement and True of me parts; final Cognitive, Reflective, and Affective scores average all items across both parts.
+- The AI-3 template includes all 44 supplied statements, grouped by Awareness, Behavioral, Relational Orientation, and Unbiased Processing; standard and reverse item scoring is retained.
 - `Standard` items use the selected response value directly; `Reverse` items invert the value before averaging the dimension score.
 - Results include the full dimension descriptions, the theoretical relationship between them, the reflection section, cited sources, score context, and Ardelt (2003) citation.
 - The participant question flow hides dimension/section names and shuffles both section and statement order for each attempt.
@@ -35,6 +36,7 @@ The Supabase publishable anon key is intended for browser use. **Never put a `se
 - Set participant instructions and custom response labels for each scale point.
 - Reverse-score individual statements and preview profile scores.
 - Create an owner account, publish/update quizzes, and copy participant links.
+- Create the supplied AI-3 as a separate quiz without replacing existing published quizzes.
 - Store participant answers and calculated scores in Supabase.
 - Review recent submissions and score summaries in the owner dashboard.
 - Create a participant account and revisit saved quiz results across sessions and devices.

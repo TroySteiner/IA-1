@@ -75,6 +75,30 @@ function makeStarterQuiz() {
   };
 }
 
+function makeAI3Quiz() {
+  const grouped = new Map();
+  for (const [statement, dimension, scoring] of window.QUIZ_AI_3.items) {
+    if (!grouped.has(dimension)) {
+      const section = makeSection(dimension);
+      section.dimension = dimension;
+      section.description = "";
+      section.questions = [];
+      grouped.set(dimension, section);
+    }
+    grouped.get(dimension).questions.push({
+      ...makeQuestion(statement),
+      reverse: scoring === "Reverse"
+    });
+  }
+  return {
+    title: window.QUIZ_AI_3.title,
+    framework: "AI-3",
+    publishedId: null,
+    description: "A 44-statement self-reflection questionnaire with Awareness, Behavioral, Relational Orientation, and Unbiased Processing dimensions. Reverse-scored items are inverted before dimension averages are calculated.",
+    sections: [...grouped.values()]
+  };
+}
+
 function validQuiz(value) {
   return Boolean(
     value &&
@@ -427,7 +451,7 @@ async function renderDashboard(message = "") {
   document.getElementById("app").innerHTML = `
     <div class="hero-row">
       <div><p class="eyebrow">Owner workspace</p><h1>Your dashboard.</h1><p class="intro">Publish a quiz to collect participant profiles, then open a quiz to review its responses.</p></div>
-      <div class="hero-actions"><button class="button" data-action="sign-out">Sign out</button><button class="button" data-action="new-quiz">Create new quiz</button><button class="button button-primary" data-action="back-editor">Edit current quiz</button></div>
+      <div class="hero-actions"><button class="button" data-action="sign-out">Sign out</button><button class="button button-outline" data-action="new-ai3-quiz">Create AI-3 quiz</button><button class="button" data-action="new-quiz">Create blank quiz</button><button class="button button-primary" data-action="back-editor">Edit current quiz</button></div>
     </div>
     <section class="panel dashboard-panel"><p class="muted">Loading your quizzes…</p></section>`;
   try {
@@ -463,8 +487,12 @@ async function publishQuiz() {
     return;
   }
   const key = `form-and-field-published-quiz-${ownerSession.user.id}`;
-  const currentId = localStorage.getItem(key);
+  const currentId = Object.hasOwn(quiz, "publishedId")
+    ? quiz.publishedId
+    : localStorage.getItem(key);
   const id = currentId || makeId();
+  quiz.publishedId = id;
+  saveQuiz();
   await supabaseRequest(`/rest/v1/quizzes?on_conflict=id`, {
     method: "POST",
     prefer: "resolution=merge-duplicates,return=representation",
@@ -605,6 +633,7 @@ function renderEditor() {
         <p class="intro">Shape a quiz around the dimensions that matter to you. Set different scales and scoring for each part, then share a link for people to discover their profile.</p>
       </div>
       <div class="hero-actions">
+        <button class="button button-outline" data-action="new-ai3-quiz" type="button">Create AI-3 quiz</button>
         <button class="button button-primary" data-action="take-preview" type="button">Preview quiz <span aria-hidden="true">↗</span></button>
       </div>
     </div>
@@ -984,6 +1013,7 @@ async function editOwnedQuiz(quizId) {
   const record = records?.[0];
   if (!record || !validQuiz(record.definition)) throw new Error("Could not load this quiz definition.");
   quiz = record.definition;
+  quiz.publishedId = record.id;
   publishedQuizId = record.id;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(quiz));
   localStorage.setItem(`form-and-field-published-quiz-${ownerSession.user.id}`, record.id);
@@ -1083,10 +1113,14 @@ document.addEventListener("click", async (event) => {
   } else if (action === "owner-dashboard") {
     renderDashboard();
   } else if (action === "new-quiz") {
-    quiz = { title: "Untitled profile quiz", description: "", sections: [makeSection("Dimension 1")] };
+    quiz = { title: "Untitled profile quiz", description: "", publishedId: null, sections: [makeSection("Dimension 1")] };
     quiz.sections[0].questions[0].prompt = "";
     publishedQuizId = null;
-    localStorage.removeItem(`form-and-field-published-quiz-${ownerSession?.user.id}`);
+    saveQuiz();
+    renderEditor();
+  } else if (action === "new-ai3-quiz") {
+    quiz = makeAI3Quiz();
+    publishedQuizId = null;
     saveQuiz();
     renderEditor();
   } else if (action === "reload-dashboard") {
