@@ -299,10 +299,13 @@ function formatScore(score) {
 
 function canonicalDimensionTitle(score) {
   const knownDimensions = ["Cognitive", "Affective", "Reflective"];
-  if (knownDimensions.includes(score.dimension)) return score.dimension;
-  const title = String(score.title || "");
-  const baseTitle = title.split(" · ")[0];
-  return knownDimensions.includes(baseTitle) ? baseTitle : title;
+  const candidates = [score.dimension, score.title].filter(Boolean).map(String);
+  for (const candidate of candidates) {
+    const parts = candidate.split(/\s*[·•|–—-]\s*/);
+    const dimension = parts.find((part) => knownDimensions.includes(part.trim()));
+    if (dimension) return dimension.trim();
+  }
+  return String(score.dimension || score.title || "");
 }
 
 function consolidateDimensionScores(scores = []) {
@@ -758,7 +761,7 @@ function calculateScores(activeQuiz) {
   activeQuiz.sections.forEach((section) => {
     const min = Number(section.min);
     const max = Number(section.max);
-    const title = section.dimension || canonicalDimensionTitle({ title: section.title }) || section.title;
+    const title = canonicalDimensionTitle(section) || section.title;
     if (!grouped.has(title)) {
       grouped.set(title, {
         title,
@@ -794,7 +797,7 @@ function calculateScores(activeQuiz) {
 
 function renderResults() {
   const activeQuiz = route.quiz;
-  const scores = calculateScores(activeQuiz);
+  const scores = consolidateDimensionScores(calculateScores(activeQuiz));
   route.page = "results";
   try {
     localStorage.setItem(RESULT_KEY, JSON.stringify({ title: activeQuiz.title, scores, completedAt: new Date().toISOString() }));
